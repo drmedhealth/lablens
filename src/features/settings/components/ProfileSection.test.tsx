@@ -42,9 +42,9 @@ describe("ProfileSection body measurements", () => {
   });
 
   it("never sends height or weight to the AI provider", () => {
-    const rules = contextRules({
-      profile: { sex: "male", ageYears: 52, heightCm: 180, weightKg: 82 },
-    });
+    // The full stored profile is what the store passes in.
+    const profile = { sex: "male" as const, ageYears: 52, heightCm: 180, weightKg: 82 };
+    const rules = contextRules({ profile });
     expect(rules).toMatch(/sex: male, age band: 50-59/);
     expect(rules).not.toMatch(/180|82|height|weight/i);
   });
