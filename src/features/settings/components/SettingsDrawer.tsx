@@ -31,8 +31,11 @@ import {
 } from "@/lib/domain/schemas";
 import { cn } from "@/lib/utils/cn";
 import { withArticle } from "@/lib/utils/format";
+import { confirmAction } from "@/stores/confirmStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
+
+import { DataSection } from "./DataSection";
 
 const TEST_TIMEOUT_MS = 20_000;
 
@@ -180,6 +183,13 @@ export function SettingsDrawer() {
   };
 
   const clearKeys = async () => {
+    const confirmed = await confirmAction({
+      title: "Clear all API keys?",
+      description:
+        "Every saved key is removed from this browser and the device encryption key is destroyed. You'll need to paste your keys again to analyse reports.",
+      confirmLabel: "Clear all keys",
+    });
+    if (!confirmed) return;
     await clearAllKeys();
     setKeyDraft("");
     setTest({ status: "idle" });
@@ -374,6 +384,8 @@ export function SettingsDrawer() {
             Auto lowers effects when the frame rate drops. Off shows a flat illustration.
           </p>
         </section>
+
+        <DataSection />
       </div>
     </Drawer>
   );

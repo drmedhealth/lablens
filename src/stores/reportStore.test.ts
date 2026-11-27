@@ -180,3 +180,27 @@ describe("reportStore duplicate uploads", () => {
     });
   });
 });
+
+describe("reportStore import and undo", () => {
+  it("merges or replaces imported reports and restores a deleted one", async () => {
+    const { clearReports } = await import("@/lib/db/reports");
+    await clearReports();
+    const [a, b, c] = buildDemoReports().map((r) => ({ ...r, source: "upload" as const }));
+    useReportStore.setState({ myReports: [] });
+
+    await useReportStore.getState().importReports([a!, b!], "merge");
+    expect(
+      useReportStore
+        .getState()
+        .myReports.map((r) => r.id)
+        .sort(),
+    ).toEqual([a!.id, b!.id].sort());
+    await useReportStore.getState().importReports([c!], "replace");
+    expect(useReportStore.getState().myReports.map((r) => r.id)).toEqual([c!.id]);
+
+    await useReportStore.getState().deleteReport(c!.id);
+    expect(useReportStore.getState().myReports).toEqual([]);
+    await useReportStore.getState().restoreReport(c!);
+    expect(useReportStore.getState().myReports.map((r) => r.id)).toEqual([c!.id]);
+  });
+});

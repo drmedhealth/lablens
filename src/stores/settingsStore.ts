@@ -11,14 +11,18 @@ import {
 } from "@/lib/crypto/keyStore";
 import {
   PROVIDER_IDS,
-  ProviderConfigSchema,
-  ProviderIdSchema,
-  SceneQualitySchema,
   type ProviderConfig,
   type ProviderId,
   type SceneQuality,
 } from "@/lib/domain/schemas";
-import { z } from "zod";
+import {
+  EMPTY_PROFILE,
+  SettingsSnapshotSchema,
+  type LanguageCode,
+  type Profile,
+  type SettingsSnapshot,
+  type UnitSystem,
+} from "@/lib/domain/settings";
 
 type ProviderConfigs = Record<ProviderId, ProviderConfig>;
 
@@ -28,20 +32,17 @@ function defaultConfigs(): ProviderConfigs {
   ) as ProviderConfigs;
 }
 
-/** Non-secret settings, persisted in localStorage. API keys live in the encrypted key store. */
-const PersistedSettingsSchema = z.object({
-  activeProvider: ProviderIdSchema,
-  providers: z.partialRecord(ProviderIdSchema, ProviderConfigSchema),
-  redactPII: z.boolean(),
-  sceneQuality: SceneQualitySchema,
-});
-type PersistedSettings = z.infer<typeof PersistedSettingsSchema>;
+export const SETTINGS_STORAGE_KEY = "lablens.settings.v1";
 
 export interface SettingsState {
   activeProvider: ProviderId;
   providers: ProviderConfigs;
   redactPII: boolean;
   sceneQuality: SceneQuality;
+  explanationLanguage: LanguageCode;
+  unitSystem: UnitSystem;
+  profile: Profile;
+  guideDismissed: boolean;
   /** Which providers have an encrypted key stored (runtime only). */
   storedKeys: Partial<Record<ProviderId, true>>;
   keysLoaded: boolean;
@@ -51,6 +52,12 @@ export interface SettingsState {
   resetProviderConfig: (id: ProviderId) => void;
   setRedactPII: (value: boolean) => void;
   setSceneQuality: (value: SceneQuality) => void;
+  setExplanationLanguage: (value: LanguageCode) => void;
+  setUnitSystem: (value: UnitSystem) => void;
+  setProfile: (value: Profile) => void;
+  setGuideDismissed: (value: boolean) => void;
+  /** Replaces every non-secret setting (used by backup restore). */
+  applySnapshot: (snapshot: SettingsSnapshot) => void;
   refreshStoredKeys: () => void;
   storeKey: (id: ProviderId, key: string) => Promise<void>;
   forgetKey: (id: ProviderId) => Promise<void>;
@@ -62,6 +69,20 @@ function readStoredKeys(): Partial<Record<ProviderId, true>> {
   return Object.fromEntries(listStoredProviders().map((id) => [id, true]));
 }
 
+/** The non-secret settings, exactly as persisted and backed up. Never contains keys. */
+export function selectSettingsSnapshot(state: SettingsState): SettingsSnapshot {
+  return {
+    activeProvider: state.activeProvider,
+    providers: state.providers,
+    redactPII: state.redactPII,
+    sceneQuality: state.sceneQuality,
+    explanationLanguage: state.explanationLanguage,
+    unitSystem: state.unitSystem,
+    profile: state.profile,
+    guideDismissed: state.guideDismissed,
+  };
+}
+
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set, get) => ({
@@ -69,6 +90,10 @@ export const useSettingsStore = create<SettingsState>()(
       providers: defaultConfigs(),
       redactPII: true,
       sceneQuality: "auto",
+      explanationLanguage: "en",
+      unitSystem: "reported",
+      profile: EMPTY_PROFILE,
+      guideDismissed: false,
       storedKeys: {},
       keysLoaded: false,
 
@@ -81,6 +106,15 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => ({ providers: { ...state.providers, [id]: defaultProviderConfig(id) } })),
       setRedactPII: (value) => set({ redactPII: value }),
       setSceneQuality: (value) => set({ sceneQuality: value }),
+      setExplanationLanguage: (value) => set({ explanationLanguage: value }),
+      setUnitSystem: (value) => set({ unitSystem: value }),
+      setProfile: (value) => set({ profile: value }),
+      setGuideDismissed: (value) => set({ guideDismissed: value }),
+      applySnapshot: (snapshot) =>
+        set((state) => ({
+          ...snapshot,
+          providers: { ...defaultConfigs(), ...state.providers, ...snapshot.providers },
+        })),
 
       refreshStoredKeys: () => set({ storedKeys: readStoredKeys(), keysLoaded: true }),
       storeKey: async (id, key) => {
@@ -97,18 +131,13 @@ export const useSettingsStore = create<SettingsState>()(
       },
     }),
     {
-      name: "lablens.settings.v1",
+      name: SETTINGS_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: (state): PersistedSettings => ({
-        activeProvider: state.activeProvider,
-        providers: state.providers,
-        redactPII: state.redactPII,
-        sceneQuality: state.sceneQuality,
-      }),
+      partialize: (state): SettingsSnapshot => selectSettingsSnapshot(state),
       merge: (persisted, current) => {
-        const parsed = PersistedSettingsSchema.safeParse(persisted);
+        const parsed = SettingsSnapshotSchema.safeParse(persisted);
         if (!parsed.success) return current;
         return {
           ...current,

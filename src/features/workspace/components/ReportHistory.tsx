@@ -10,6 +10,7 @@ import { SkeletonRows } from "@/components/ui/Skeleton";
 import { isOutOfRange } from "@/lib/domain/status";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/format";
+import { confirmAction } from "@/stores/confirmStore";
 import { selectVisibleReports, useReportStore, type ReportMode } from "@/stores/reportStore";
 
 export function ReportHistory() {
@@ -22,8 +23,33 @@ export function ReportHistory() {
   const { setMode, selectReport, deleteReport, clearMyReports } = useReportStore.getState();
 
   const remove = async (id: string, date: string) => {
+    const report = useReportStore.getState().myReports.find((r) => r.id === id);
     await deleteReport(id);
-    toast.success(`Deleted the report from ${formatDate(date)}`);
+    toast.success(`Deleted the report from ${formatDate(date)}`, {
+      duration: 8000,
+      action: report
+        ? {
+            label: "Undo",
+            onClick: () => {
+              void useReportStore
+                .getState()
+                .restoreReport(report)
+                .then(() => toast.success("Report restored"));
+            },
+          }
+        : undefined,
+    });
+  };
+
+  const removeAll = async () => {
+    const confirmed = await confirmAction({
+      title: "Delete all saved reports?",
+      description: `All ${reports.length} reports saved in this browser will be deleted. Export a backup in Settings first if you want to keep them. This can't be undone.`,
+      confirmLabel: "Delete all reports",
+    });
+    if (!confirmed) return;
+    await clearMyReports();
+    toast.success("All saved reports deleted");
   };
 
   return (
@@ -103,14 +129,7 @@ export function ReportHistory() {
           </ul>
         )}
         {mode === "mine" && reports.length > 1 ? (
-          <Button
-            className="mt-3"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              void clearMyReports().then(() => toast.success("All saved reports deleted"));
-            }}
-          >
+          <Button className="mt-3" variant="ghost" size="sm" onClick={() => void removeAll()}>
             Delete all saved reports
           </Button>
         ) : null}

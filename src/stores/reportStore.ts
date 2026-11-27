@@ -10,6 +10,7 @@ import type { LLMProvider } from "@/lib/ai/types";
 import { loadApiKey } from "@/lib/crypto/keyStore";
 import * as reportDb from "@/lib/db/reports";
 import { buildDemoReports } from "@/lib/domain/demo";
+import { mergeReports, type ImportMode } from "@/lib/backup/backup";
 import { findDuplicate, type DuplicateReason } from "@/lib/domain/duplicates";
 import { applyMarkerEdit, type MarkerEdit } from "@/lib/domain/edit";
 import { buildReferenceInsights } from "@/lib/domain/insights";
@@ -83,7 +84,13 @@ export interface ReportState {
   /** Corrects one marker by hand; status is recomputed and the change persisted. */
   updateMarker: (reportId: string, markerId: string, edit: MarkerEdit) => Promise<void>;
   deleteReport: (id: string) => Promise<void>;
+  /** Puts a deleted report back (undo). */
+  restoreReport: (report: LabReport) => Promise<void>;
   clearMyReports: () => Promise<void>;
+  /** Imports reports from a backup, merging by id or replacing everything. */
+  importReports: (reports: readonly LabReport[], mode: ImportMode) => Promise<void>;
+  /** Forgets in-memory state after "Delete all my data". */
+  resetAfterWipe: () => void;
 }
 
 const IDLE_ANALYSIS: AnalysisState = {
@@ -377,10 +384,38 @@ export const useReportStore = create<ReportState>()((set, get) => ({
     if (myReports.length === 0 && get().mode === "mine") get().setMode("demo");
   },
 
+  restoreReport: async (report) => {
+    await reportDb.saveReport(report);
+    const myReports = await reportDb.listReports();
+    set({ myReports, mode: "mine", activeId: report.id });
+  },
+
   clearMyReports: async () => {
     await reportDb.clearReports();
     set({ myReports: [] });
     if (get().mode === "mine") get().setMode("demo");
+  },
+
+  importReports: async (reports, mode) => {
+    const next = mergeReports(get().myReports, reports, mode);
+    if (mode === "replace") await reportDb.clearReports();
+    await reportDb.saveReports(next);
+    const myReports = await reportDb.listReports();
+    set({ myReports, mode: "mine", activeId: myReports[0]?.id ?? null });
+    if (myReports.length === 0) get().setMode("demo");
+  },
+
+  resetAfterWipe: () => {
+    analysisController?.abort();
+    insightsController?.abort();
+    pendingDuplicate = null;
+    set({
+      myReports: [],
+      mode: "demo",
+      activeId: get().demoReports[0]?.id ?? null,
+      analysis: IDLE_ANALYSIS,
+      insightsJob: IDLE_INSIGHTS,
+    });
   },
 }));
 

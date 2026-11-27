@@ -20,6 +20,17 @@ export async function deleteReport(id: string): Promise<void> {
   await withStore(STORES.reports, "readwrite", (os) => os.delete(id));
 }
 
+/** Saves many reports in one transaction (backup import). */
+export async function saveReports(reports: readonly LabReport[]): Promise<void> {
+  const valid = reports.map((r) => LabReportSchema.parse(r));
+  if (valid.length === 0) return;
+  await withStore(STORES.reports, "readwrite", (os) => {
+    // The transaction commits only after every put; the last request is returned.
+    const requests = valid.map((report) => os.put(report));
+    return requests[requests.length - 1] as IDBRequest<IDBValidKey>;
+  });
+}
+
 export async function clearReports(): Promise<void> {
   await withStore(STORES.reports, "readwrite", (os) => os.clear());
 }

@@ -5,6 +5,7 @@ import { ThemeProvider, useTheme } from "next-themes";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "sonner";
 
+import { ConfirmHost } from "@/components/ui/ConfirmHost";
 import { useReportStore } from "@/stores/reportStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 
@@ -37,6 +38,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <MotionConfig reducedMotion="user">
         <ClientBootstrap />
         {children}
+        <ConfirmHost />
         <ThemedToaster />
       </MotionConfig>
     </ThemeProvider>
