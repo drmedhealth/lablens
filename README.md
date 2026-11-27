@@ -17,11 +17,19 @@ for your doctor. It runs entirely in your browser with **your own AI key**.
 [![CI](https://github.com/drmedhealth/lablens/actions/workflows/ci.yml/badge.svg)](https://github.com/drmedhealth/lablens/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-0b7285)
 
-<!-- Screenshots of the demo mode. Replace with fresh captures when the UI changes. -->
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-light.png" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png" />
+  <img alt="LabLens home page: the headline and the translucent 3D body with liver, heart and kidneys glowing for flagged markers in the sample report" src="docs/screenshots/hero-dark.png" />
+</picture>
 
-| Hero with 3D body                                                        | Explanations                                                                           | Trends                                                           |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| ![LabLens hero with the 3D body (dark theme)](docs/screenshots/hero.png) | ![Explanations for the sample report (light theme)](docs/screenshots/explanations.png) | ![Trend chart for ALT (dark theme)](docs/screenshots/trends.png) |
+| Results (demo report)                                                                                                             | Explanations                                                                                                                | Trends                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| ![Results table for the sample report with status badges and range-position bars (dark theme)](docs/screenshots/results-dark.png) | ![Plain-language explanations for LDL cholesterol and triglycerides (light theme)](docs/screenshots/explanations-light.png) | ![Trend chart for ALT across three reports with the reference band (light theme)](docs/screenshots/trends-light.png) |
+
+| On a phone                                                                                     | Support                                                                                                            |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| ![Demo results as stacked cards at 390 px wide (dark theme)](docs/screenshots/mobile-dark.png) | ![Support page with GitHub Sponsors, Ko-fi and crypto addresses (light theme)](docs/screenshots/support-light.png) |
 
 ---
 
