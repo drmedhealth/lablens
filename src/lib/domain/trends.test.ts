@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildDemoReports } from "./demo";
-import { computeDelta, buildTrendSeries } from "./trends";
+import { computeDelta, buildTrendSeries, normaliseUnit } from "./trends";
 
 describe("computeDelta", () => {
   const range = { low: 7, high: 56 };
@@ -57,5 +57,35 @@ describe("buildTrendSeries", () => {
 
   it("returns nothing for a single report", () => {
     expect(buildTrendSeries(reports.slice(0, 1))).toEqual([]);
+  });
+});
+
+describe("normaliseUnit", () => {
+  it("unifies micro-sign variants, case, spacing and equivalent spellings", () => {
+    expect(normaliseUnit("µmol/L")).toBe(normaliseUnit("μmol/L"));
+    expect(normaliseUnit("µmol/L")).toBe("umol/l");
+    expect(normaliseUnit("10^3/µL")).toBe(normaliseUnit("10^9/L"));
+    expect(normaliseUnit("K/uL")).toBe(normaliseUnit("x10^9/L"));
+    expect(normaliseUnit("IU/L")).toBe(normaliseUnit("U/L"));
+    expect(normaliseUnit(" mg / dL ")).toBe("mg/dl");
+  });
+
+  it("keeps genuinely different units apart", () => {
+    expect(normaliseUnit("mg/dL")).not.toBe(normaliseUnit("mmol/L"));
+  });
+});
+
+describe("buildTrendSeries across differently printed reports", () => {
+  it("matches a marker across reports with different names and unit spellings", () => {
+    const [latest, previous] = buildDemoReports();
+    if (!latest || !previous) throw new Error("demo data missing");
+    const wbcLatest = latest.markers.find((m) => m.key === "wbc");
+    const wbcPrev = previous.markers.find((m) => m.key === "wbc");
+    if (!wbcLatest || !wbcPrev) throw new Error("demo data has no WBC");
+    const series = buildTrendSeries([
+      { ...previous, markers: [{ ...wbcPrev, name: "White Blood Cells", unit: "10^3/µL" }] },
+      { ...latest, markers: [{ ...wbcLatest, name: "WBC", unit: "x10^9/L" }] },
+    ]);
+    expect(series.find((s) => s.id === "wbc")?.points).toHaveLength(2);
   });
 });

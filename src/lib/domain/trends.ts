@@ -37,8 +37,33 @@ export function markerIdentity(marker: Pick<LabMarker, "key" | "name">): string 
   return marker.key ?? `name:${normaliseName(marker.name)}`;
 }
 
-function normaliseUnit(unit: string | null): string {
-  return (unit ?? "").toLowerCase().replace(/\s+/g, "").replace("µ", "u");
+/** Different spellings of the same unit (numerically identical, no conversion needed). */
+const UNIT_SYNONYMS: Readonly<Record<string, string>> = {
+  "iu/l": "u/l",
+  "10^3/ul": "10^9/l",
+  "10*3/ul": "10^9/l",
+  "x10^3/ul": "10^9/l",
+  "x10^9/l": "10^9/l",
+  "10*9/l": "10^9/l",
+  "k/ul": "10^9/l",
+  "thou/ul": "10^9/l",
+  "10^6/ul": "10^12/l",
+  "x10^6/ul": "10^12/l",
+  "x10^12/l": "10^12/l",
+  "m/ul": "10^12/l",
+};
+
+/**
+ * Canonical form of a unit for comparing reports: case, spacing, micro-sign
+ * variants (U+00B5 / U+03BC) and common equivalent spellings are unified.
+ */
+export function normaliseUnit(unit: string | null): string {
+  const compact = (unit ?? "")
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/[µμ]/g, "u")
+    .replace(/[×]/g, "x");
+  return UNIT_SYNONYMS[compact] ?? compact;
 }
 
 export function computeDelta(

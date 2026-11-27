@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { ExtractionSchema } from "@/lib/domain/schemas";
+import { ExtractionSchema, InsightsResponseSchema } from "@/lib/domain/schemas";
 
 import { extractJsonText, parseModelJson, repairJson, toJsonSchema } from "./json";
 
@@ -51,5 +51,65 @@ describe("toJsonSchema", () => {
     expect(schema.$schema).toBeUndefined();
     expect(schema).toMatchObject({ type: "object", additionalProperties: false });
     expect(schema.required).toEqual(["reportDate", "labName", "markers"]);
+  });
+});
+
+describe("toJsonSchema: provider strict-mode compatibility", () => {
+  // OpenAI strict mode: every object lists all properties in `required` and sets
+  // additionalProperties:false. Keywords below are rejected by OpenAI strict mode
+  // and/or Gemini responseJsonSchema / Anthropic structured outputs.
+  const UNSUPPORTED = [
+    "$schema",
+    "$ref",
+    "$defs",
+    "definitions",
+    "format",
+    "pattern",
+    "minLength",
+    "maxLength",
+    "minimum",
+    "maximum",
+    "exclusiveMinimum",
+    "exclusiveMaximum",
+    "minItems",
+    "maxItems",
+    "default",
+    "oneOf",
+    "allOf",
+    "not",
+    "if",
+  ];
+
+  function walk(
+    node: unknown,
+    visit: (obj: Record<string, unknown>, path: string) => void,
+    path = "#",
+  ) {
+    if (Array.isArray(node)) node.forEach((n, i) => walk(n, visit, `${path}/${i}`));
+    else if (node && typeof node === "object") {
+      const obj = node as Record<string, unknown>;
+      visit(obj, path);
+      for (const [k, v] of Object.entries(obj)) walk(v, visit, `${path}/${k}`);
+    }
+  }
+
+  it.each([
+    ["extraction", ExtractionSchema],
+    ["insights", InsightsResponseSchema],
+  ])("%s schema is strict-mode safe", (_name, schema) => {
+    const json = toJsonSchema(schema);
+    walk(json, (obj, path) => {
+      for (const key of UNSUPPORTED) {
+        if (key in obj && !path.endsWith("/properties")) {
+          throw new Error(`unsupported keyword "${key}" at ${path}`);
+        }
+      }
+      if (obj.type === "object") {
+        const props = Object.keys((obj.properties ?? {}) as Record<string, unknown>);
+        expect(obj.additionalProperties, path).toBe(false);
+        expect([...((obj.required ?? []) as string[])].sort(), path).toEqual([...props].sort());
+      }
+    });
+    expect(json.type).toBe("object");
   });
 });

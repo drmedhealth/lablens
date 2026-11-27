@@ -1,3 +1,4 @@
+import { CRITICAL_DETAIL, CRITICAL_HEADLINE, findCriticalValues } from "./critical";
 import { formatRange, isOutOfRange } from "./status";
 import type { LabMarker, LabReport, ReportInsights } from "./schemas";
 
@@ -16,8 +17,21 @@ const STATUS_LABEL: Readonly<Record<LabMarker["status"], string>> = {
   unknown: "Not rated",
 };
 
+/**
+ * Neutralises HTML in text that came from a model or the uploaded file, so the
+ * exported Markdown can't inject markup when opened in a Markdown renderer.
+ */
+export function escapeMarkdownText(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** Single-line, HTML-safe text for headings and list items. */
+function inline(text: string): string {
+  return escapeMarkdownText(text).replace(/\r?\n/g, " ");
+}
+
 function escapeCell(text: string): string {
-  return text.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+  return inline(text).replace(/\|/g, "\\|");
 }
 
 export function formatMarkerValue(marker: Pick<LabMarker, "value" | "valueText" | "unit">): string {
@@ -31,7 +45,7 @@ export function buildMarkdownSummary(report: LabReport, insights: ReportInsights
   const abnormal = report.markers.filter((m) => isOutOfRange(m.status));
 
   lines.push(`# Lab report summary: ${report.date}`, "");
-  if (report.labName) lines.push(`**Laboratory:** ${report.labName}  `);
+  if (report.labName) lines.push(`**Laboratory:** ${inline(report.labName)}  `);
   lines.push(
     `**Markers:** ${report.markers.length} total, ${abnormal.length} outside the reference range`,
     "",
@@ -39,8 +53,23 @@ export function buildMarkdownSummary(report: LabReport, insights: ReportInsights
     "",
   );
 
+  const critical = findCriticalValues(report.markers);
+  if (critical.length > 0) {
+    lines.push(
+      `## ${CRITICAL_HEADLINE}`,
+      "",
+      ...critical.map(
+        ({ marker, direction }) =>
+          `- **${inline(marker.displayName)}**: ${inline(formatMarkerValue(marker))} (very ${direction})`,
+      ),
+      "",
+      CRITICAL_DETAIL,
+      "",
+    );
+  }
+
   if (insights) {
-    lines.push("## Overview", "", insights.overview, "");
+    lines.push("## Overview", "", escapeMarkdownText(insights.overview), "");
   }
 
   lines.push(
@@ -61,12 +90,17 @@ export function buildMarkdownSummary(report: LabReport, insights: ReportInsights
   if (insights && insights.markers.length > 0) {
     lines.push("## What the out-of-range markers mean", "");
     for (const item of insights.markers) {
-      lines.push(`### ${item.name}`, "", item.whatItMeasures, "");
+      lines.push(`### ${inline(item.name)}`, "", escapeMarkdownText(item.whatItMeasures), "");
       if (item.commonCauses.length > 0) {
-        lines.push("**Common causes:**", "", ...item.commonCauses.map((c) => `- ${c}`), "");
+        lines.push("**Common causes:**", "", ...item.commonCauses.map((c) => `- ${inline(c)}`), "");
       }
       if (item.lifestyleFactors.length > 0) {
-        lines.push("**Lifestyle factors:**", "", ...item.lifestyleFactors.map((c) => `- ${c}`), "");
+        lines.push(
+          "**Lifestyle factors:**",
+          "",
+          ...item.lifestyleFactors.map((c) => `- ${inline(c)}`),
+          "",
+        );
       }
     }
   }
@@ -75,7 +109,7 @@ export function buildMarkdownSummary(report: LabReport, insights: ReportInsights
     lines.push(
       "## Questions to ask your doctor",
       "",
-      ...insights.doctorQuestions.map((q, i) => `${i + 1}. ${q}`),
+      ...insights.doctorQuestions.map((q, i) => `${i + 1}. ${inline(q)}`),
       "",
     );
   }

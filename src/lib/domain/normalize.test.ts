@@ -65,6 +65,20 @@ describe("coerceReportDate", () => {
     expect(coerceReportDate(null, fallback)).toBe("2026-01-15");
     expect(coerceReportDate("not a date", fallback)).toBe("2026-01-15");
   });
+  it("rejects impossible calendar dates", () => {
+    expect(coerceReportDate("2025-02-30", fallback)).toBe("2026-01-15");
+    expect(coerceReportDate("2025-13-01", fallback)).toBe("2026-01-15");
+    expect(coerceReportDate("2024-02-29", fallback)).toBe("2024-02-29");
+  });
+  it("keeps the printed day for timestamps, whatever the local timezone", () => {
+    // new Date("...Z") would shift this to 2025-12-01 west of UTC.
+    expect(coerceReportDate("2025-12-02T00:30:00Z", fallback)).toBe("2025-12-02");
+    expect(coerceReportDate("2025-12-02 23:59", fallback)).toBe("2025-12-02");
+  });
+  it("does not guess ambiguous numeric dates", () => {
+    // 03/04/2025 is 4 March in the US and 3 April almost everywhere else.
+    expect(coerceReportDate("03/04/2025", fallback)).toBe("2026-01-15");
+  });
 });
 
 describe("buildDemoReports", () => {

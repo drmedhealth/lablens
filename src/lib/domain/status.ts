@@ -3,17 +3,38 @@ import type { LabFlag, MarkerStatus, Severity } from "./schemas";
 export interface ReferenceRange {
   low: number | null;
   high: number | null;
+  /** The printed lower bound is strict ("> 40"): a value equal to it is out of range. */
+  lowExclusive?: boolean;
+  /** The printed upper bound is strict ("< 5"): a value equal to it is out of range. */
+  highExclusive?: boolean;
 }
 
-const NUMBER = String.raw`-?\d+(?:[.,]\d+)?`;
+const NUMBER = String.raw`-?\d+(?:[.,]\d+)*`;
 
-function toNumber(raw: string): number {
+const THOUSANDS = /^-?[1-9]\d{0,2}(?:,\d{3})+$/;
+
+/**
+ * Parses a printed number. A comma is a decimal separator ("3,5") unless it
+ * looks like a thousands separator ("150,000", "1,250,000") and the context
+ * hasn't already shown that commas are decimals.
+ */
+function toNumber(raw: string, decimalComma = false): number {
+  if (!decimalComma && THOUSANDS.test(raw)) return Number(raw.replace(/,/g, ""));
   return Number(raw.replace(",", "."));
 }
+
+/** True when a number can only be read with a decimal comma ("0,5", "3,25"). */
+function isDecimalComma(raw: string): boolean {
+  return raw.includes(",") && !THOUSANDS.test(raw);
+}
+
+const STRICT_UPPER = new Set(["<", "less than", "below", "under"]);
+const STRICT_LOWER = new Set([">", "greater than", "above", "over"]);
 
 /**
  * Parses a printed reference range such as "7-56", "0.74 – 1.35", "<200",
  * "> 40", "≥60" or "Up to 5.0". Returns nulls for bounds it cannot read.
+ * Strict one-sided bounds ("<5", "> 40", "less than 5") are marked exclusive.
  */
 export function parseReferenceRange(text: string | null | undefined): ReferenceRange {
   if (!text) return { low: null, high: null };
@@ -21,38 +42,66 @@ export function parseReferenceRange(text: string | null | undefined): ReferenceR
 
   const between = t.match(new RegExp(`(${NUMBER})\\s*(?:-|–|—|to)\\s*(${NUMBER})`));
   if (between?.[1] && between[2]) {
-    return { low: toNumber(between[1]), high: toNumber(between[2]) };
+    // "0,500 - 1,200": the low side proves commas are decimals, so 1,200 is 1.2.
+    const decimalComma = isDecimalComma(between[1]) || isDecimalComma(between[2]);
+    return { low: toNumber(between[1], decimalComma), high: toNumber(between[2], decimalComma) };
   }
-  const upper = t.match(new RegExp(`(?:<=?|≤|up to|less than|below)\\s*(${NUMBER})`));
-  if (upper?.[1]) return { low: null, high: toNumber(upper[1]) };
+  const upper = t.match(new RegExp(`(<=|=<|≤|<|up to|less than|below|under)\\s*(${NUMBER})`));
+  if (upper?.[1] && upper[2]) {
+    const range: ReferenceRange = { low: null, high: toNumber(upper[2]) };
+    if (STRICT_UPPER.has(upper[1])) range.highExclusive = true;
+    return range;
+  }
 
-  const lower = t.match(new RegExp(`(?:>=?|≥|greater than|above|over)\\s*(${NUMBER})`));
-  if (lower?.[1]) return { low: toNumber(lower[1]), high: null };
+  const lower = t.match(new RegExp(`(>=|=>|≥|>|greater than|above|over|at least)\\s*(${NUMBER})`));
+  if (lower?.[1] && lower[2]) {
+    const range: ReferenceRange = { low: toNumber(lower[2]), high: null };
+    if (STRICT_LOWER.has(lower[1])) range.lowExclusive = true;
+    return range;
+  }
 
   return { low: null, high: null };
 }
 
-/** Resolves the numeric range, preferring explicit bounds over printed text. */
+/**
+ * Resolves the numeric range. Explicit bounds win; a bound the model left null
+ * is filled from a two-sided printed range, and strictness comes from the
+ * printed text when it agrees with the bound.
+ */
 export function resolveRange(input: {
   referenceLow: number | null;
   referenceHigh: number | null;
   referenceText: string | null;
 }): ReferenceRange {
-  if (input.referenceLow != null || input.referenceHigh != null) {
-    return { low: input.referenceLow, high: input.referenceHigh };
-  }
-  return parseReferenceRange(input.referenceText);
+  const parsed = parseReferenceRange(input.referenceText);
+  const hasExplicit = input.referenceLow != null || input.referenceHigh != null;
+  // Borrow a missing bound only from a two-sided printed range, so "<200" plus an
+  // explicit low never invents a range the lab didn't print.
+  const twoSided = parsed.low != null && parsed.high != null;
+  const low = hasExplicit ? (input.referenceLow ?? (twoSided ? parsed.low : null)) : parsed.low;
+  const high = hasExplicit ? (input.referenceHigh ?? (twoSided ? parsed.high : null)) : parsed.high;
+  const range: ReferenceRange = { low, high };
+  if (parsed.lowExclusive && low != null && low === parsed.low) range.lowExclusive = true;
+  if (parsed.highExclusive && high != null && high === parsed.high) range.highExclusive = true;
+  return range;
 }
+
+/** Deviation reported for a value sitting exactly on a strict bound. */
+const BOUNDARY_DEVIATION = 1e-6;
 
 /**
  * How far outside the range a value is, relative to the range width
  * (or to the single bound when only one exists). 0 when inside the range.
+ * Bounds are inclusive unless marked exclusive.
  */
 export function rangeDeviation(value: number, range: ReferenceRange): number {
   const { low, high } = range;
   const width = low != null && high != null && high > low ? high - low : null;
   if (low != null && value < low) return (low - value) / (width ?? (Math.abs(low) || 1));
   if (high != null && value > high) return (value - high) / (width ?? (Math.abs(high) || 1));
+  if ((range.lowExclusive && value === low) || (range.highExclusive && value === high)) {
+    return BOUNDARY_DEVIATION;
+  }
   return 0;
 }
 
@@ -106,7 +155,10 @@ export function computeStatus(input: {
   const deviation = rangeDeviation(input.value, range);
   if (deviation === 0) return { status: "normal", severity: "none" };
 
-  const status: MarkerStatus = range.low != null && input.value < range.low ? "low" : "high";
+  const belowLow =
+    range.low != null &&
+    (input.value < range.low || (range.lowExclusive === true && input.value === range.low));
+  const status: MarkerStatus = belowLow ? "low" : "high";
   const isCritical = input.flag === "critical_low" || input.flag === "critical_high";
   return { status, severity: isCritical ? "severe" : severityFromDeviation(deviation) };
 }
@@ -136,8 +188,9 @@ export function formatRange(input: {
   referenceText: string | null;
 }): string {
   const { low, high } = resolveRange(input);
+  const inclusive = /≤|≥|<=|>=|=<|=>|up to|at least/i.test(input.referenceText ?? "");
   if (low != null && high != null) return `${low} – ${high}`;
-  if (high != null) return `< ${high}`;
-  if (low != null) return `> ${low}`;
+  if (high != null) return `${inclusive ? "≤" : "<"} ${high}`;
+  if (low != null) return `${inclusive ? "≥" : ">"} ${low}`;
   return input.referenceText ?? "—";
 }

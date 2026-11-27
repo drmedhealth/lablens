@@ -1,6 +1,7 @@
 "use client";
 
 import { PROVIDER_META } from "@/lib/ai/registry";
+import { CRITICAL_DETAIL, CRITICAL_HEADLINE, findCriticalValues } from "@/lib/domain/critical";
 import { abnormalMarkers } from "@/lib/domain/insights";
 import { formatRange } from "@/lib/domain/status";
 import { DISCLAIMER, formatMarkerValue } from "@/lib/domain/summary";
@@ -21,6 +22,7 @@ export function PrintSummary() {
   if (!report) return null;
   const insights = report.insights;
   const abnormal = abnormalMarkers(report.markers);
+  const critical = findCriticalValues(report.markers);
 
   return (
     <article
@@ -39,6 +41,21 @@ export function PrintSummary() {
       <p className="mb-4 border border-black p-2 text-[10pt]">
         <strong>Disclaimer:</strong> {DISCLAIMER}
       </p>
+
+      {critical.length > 0 ? (
+        <section className="mb-4 border-2 border-black p-2">
+          <h2 className="mb-1 text-lg font-bold">{CRITICAL_HEADLINE}</h2>
+          <ul className="list-disc pl-6">
+            {critical.map(({ marker, direction }) => (
+              <li key={marker.id}>
+                <strong>{marker.displayName}</strong>: {formatMarkerValue(marker)} (very {direction}
+                )
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1">{CRITICAL_DETAIL}</p>
+        </section>
+      ) : null}
 
       {insights ? (
         <section className="mb-4">

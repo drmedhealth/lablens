@@ -55,7 +55,7 @@ export const PROVIDER_META: Readonly<Record<ProviderId, ProviderMeta>> = {
     id: "openrouter",
     label: "OpenRouter",
     defaultModel: "google/gemini-2.5-flash",
-    modelHints: ["google/gemini-2.5-flash", "openai/gpt-5-mini", "anthropic/claude-sonnet-4.5"],
+    modelHints: ["google/gemini-2.5-flash", "openai/gpt-5-mini", "anthropic/claude-sonnet-5.5"],
     requiresKey: true,
     defaultBaseUrl: null,
     keyUrl: "https://openrouter.ai/settings/keys",

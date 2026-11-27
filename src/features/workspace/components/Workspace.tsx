@@ -13,6 +13,7 @@ import { Tabs, panelId, tabId, type TabItem } from "@/components/ui/Tabs";
 import { UploadPanel } from "@/features/analysis/components/UploadPanel";
 import { ExportPanel } from "@/features/export/components/ExportPanel";
 import { InsightsPanel } from "@/features/insights/components/InsightsPanel";
+import { CriticalCallout } from "@/features/report/components/CriticalCallout";
 import { ResultsTable } from "@/features/report/components/ResultsTable";
 import { SummaryStats } from "@/features/report/components/SummaryStats";
 import { TrendsPanel } from "@/features/trends/components/TrendsPanel";
@@ -110,8 +111,15 @@ export function Workspace() {
                 </div>
                 {report.labName ? <p className="text-sm text-fg-muted">{report.labName}</p> : null}
               </header>
+              <CriticalCallout report={report} />
               <SummaryStats report={report} />
               <Disclaimer compact />
+              {report.source === "upload" ? (
+                <p role="note" className="text-xs text-fg-muted">
+                  These values were read from your file by AI and can contain mistakes. Check every
+                  result, unit and range against your original report before relying on it.
+                </p>
+              ) : null}
               <Tabs
                 items={tabs}
                 value={activeTab}

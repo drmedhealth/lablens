@@ -146,6 +146,8 @@ export const useReportStore = create<ReportState>()((set, get) => ({
       }));
 
       const extracted = await extractReport(provider, upload, signal);
+      // Cancelled after the reply arrived: honour the cancel and don't save.
+      if (signal.aborted) return null;
       const report: LabReport = {
         ...extracted,
         insights: buildReferenceInsights(extracted.markers),
@@ -162,10 +164,13 @@ export const useReportStore = create<ReportState>()((set, get) => ({
       }));
       return report;
     } catch (error) {
+      // A newer analysis may already be running; never clobber its state.
+      const superseded = analysisController !== controller;
       if (isAbortError(error) || signal.aborted) {
-        set({ analysis: IDLE_ANALYSIS });
+        if (!superseded) set({ analysis: IDLE_ANALYSIS });
         return null;
       }
+      if (superseded) return null;
       set((s) => ({ analysis: { ...s.analysis, phase: "error", error: toErrorInfo(error) } }));
       return null;
     } finally {
@@ -186,12 +191,22 @@ export const useReportStore = create<ReportState>()((set, get) => ({
 
     try {
       const provider = await resolveActiveProvider();
+      const isCurrent = () => insightsController === controller && !controller.signal.aborted;
       const insights = await generateInsights(provider, report.markers, controller.signal, {
-        onOverviewDelta: (text) =>
-          set((s) => ({ insightsJob: { ...s.insightsJob, overviewDraft: text } })),
+        onOverviewDelta: (text) => {
+          if (isCurrent()) set((s) => ({ insightsJob: { ...s.insightsJob, overviewDraft: text } }));
+        },
       });
+      if (!isCurrent()) return;
       const updated: LabReport = { ...report, insights };
-      if (report.source === "upload") await reportDb.saveReport(updated);
+      if (report.source === "upload") {
+        // The report may have been deleted while explanations were generating.
+        if (!get().myReports.some((r) => r.id === report.id)) {
+          set({ insightsJob: IDLE_INSIGHTS });
+          return;
+        }
+        await reportDb.saveReport(updated);
+      }
       const replace = (reports: LabReport[]) =>
         reports.map((r) => (r.id === updated.id ? updated : r));
       set((s) => ({
@@ -201,6 +216,8 @@ export const useReportStore = create<ReportState>()((set, get) => ({
       }));
     } catch (error) {
       controller.abort();
+      // A newer job may already be running; never clobber its state.
+      if (insightsController !== controller) return;
       if (isAbortError(error)) {
         set({ insightsJob: IDLE_INSIGHTS });
         return;
