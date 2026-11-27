@@ -90,6 +90,7 @@ describe("critical values in the pipeline", () => {
         createdAt: "2026-03-01T00:00:00.000Z",
         labName: null,
         fileName: null,
+        sourceHash: null,
         source: "upload",
         markers,
         insights: null,

@@ -13,6 +13,7 @@ import { computeStatus, isOutOfRange, resolveRange } from "./status";
 export interface NormaliseOptions {
   source: LabReport["source"];
   fileName: string | null;
+  sourceHash?: string | null;
   /** Injected for deterministic tests. */
   now?: Date;
   createId?: () => string;
@@ -134,6 +135,7 @@ export function normaliseExtraction(extraction: Extraction, options: NormaliseOp
     createdAt: now.toISOString(),
     labName: extraction.labName?.trim() || null,
     fileName: options.fileName,
+    sourceHash: options.sourceHash ?? null,
     source: options.source,
     markers,
     insights: null,

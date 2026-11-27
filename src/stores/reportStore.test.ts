@@ -149,3 +149,34 @@ describe("reportStore corrections", () => {
     await expect(useReportStore.getState().setReportDate("u1", "2025-02-30")).rejects.toThrow();
   });
 });
+
+describe("reportStore duplicate uploads", () => {
+  it("offers to skip a file that was already analysed, before calling the provider", async () => {
+    const { hashFiles } = await import("@/features/analysis/lib/files");
+    const { extractReport } = await import("@/features/analysis/lib/pipeline");
+    const f = file();
+    const demo = buildDemoReports()[0]!;
+    const existing = {
+      ...demo,
+      id: "e1",
+      source: "upload" as const,
+      sourceHash: await hashFiles([f]),
+    };
+    useReportStore.setState({ myReports: [existing], mode: "mine", activeId: "e1" });
+    vi.mocked(extractReport).mockClear();
+
+    const result = await useReportStore.getState().analyzeFile(f);
+    expect(result).toBeNull();
+    expect(useReportStore.getState().analysis).toMatchObject({
+      phase: "duplicate",
+      duplicate: { existingId: "e1", reason: "file" },
+    });
+    expect(extractReport).not.toHaveBeenCalled();
+
+    useReportStore.getState().openExistingDuplicate();
+    expect(useReportStore.getState()).toMatchObject({
+      activeId: "e1",
+      analysis: { phase: "idle" },
+    });
+  });
+});

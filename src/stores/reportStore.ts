@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { hashFiles } from "@/features/analysis/lib/files";
 import { prepareUpload } from "@/features/analysis/lib/prepare";
 import { extractReport, generateInsights } from "@/features/analysis/lib/pipeline";
 import { createProvider } from "@/lib/ai";
@@ -9,6 +10,7 @@ import type { LLMProvider } from "@/lib/ai/types";
 import { loadApiKey } from "@/lib/crypto/keyStore";
 import * as reportDb from "@/lib/db/reports";
 import { buildDemoReports } from "@/lib/domain/demo";
+import { findDuplicate, type DuplicateReason } from "@/lib/domain/duplicates";
 import { applyMarkerEdit, type MarkerEdit } from "@/lib/domain/edit";
 import { buildReferenceInsights } from "@/lib/domain/insights";
 import { isRealIsoDate } from "@/lib/domain/normalize";
@@ -17,7 +19,15 @@ import type { LabReport } from "@/lib/domain/schemas";
 import { useSettingsStore } from "./settingsStore";
 
 export type ReportMode = "demo" | "mine";
-export type AnalysisPhase = "idle" | "preparing" | "extracting" | "saving" | "done" | "error";
+export type AnalysisPhase =
+  "idle" | "preparing" | "extracting" | "saving" | "duplicate" | "done" | "error";
+
+export interface DuplicateNotice {
+  existingId: string;
+  existingDate: string;
+  /** "file": same file bytes, caught before anything was sent. "content": same date and results. */
+  reason: DuplicateReason;
+}
 
 export interface AnalysisState {
   phase: AnalysisPhase;
@@ -25,6 +35,12 @@ export interface AnalysisState {
   notices: string[];
   redactedCount: number;
   error: ErrorInfo | null;
+  duplicate: DuplicateNotice | null;
+}
+
+export interface AnalyzeOptions {
+  /** Skip the duplicate check (the user chose "Analyse anyway"). */
+  allowDuplicate?: boolean;
 }
 
 export interface InsightsJob {
@@ -47,7 +63,15 @@ export interface ReportState {
   hydrate: () => Promise<void>;
   setMode: (mode: ReportMode) => void;
   selectReport: (id: string) => void;
-  analyzeFile: (file: File) => Promise<LabReport | null>;
+  /** Analyses one PDF or image, or several photos of one report. */
+  analyzeFile: (
+    input: File | readonly File[],
+    options?: AnalyzeOptions,
+  ) => Promise<LabReport | null>;
+  /** Saves the report held back as a likely duplicate. */
+  saveDuplicateAnyway: () => Promise<LabReport | null>;
+  /** Drops the analysis held back as a duplicate and opens the existing report. */
+  openExistingDuplicate: () => void;
   generateAIInsights: () => Promise<void>;
   /** Cancels only the upload analysis; a running explanation job is untouched. */
   cancelAnalysis: () => void;
@@ -68,6 +92,7 @@ const IDLE_ANALYSIS: AnalysisState = {
   notices: [],
   redactedCount: 0,
   error: null,
+  duplicate: null,
 };
 const IDLE_INSIGHTS: InsightsJob = {
   status: "idle",
@@ -77,6 +102,8 @@ const IDLE_INSIGHTS: InsightsJob = {
 };
 
 let analysisController: AbortController | null = null;
+/** A finished extraction held back because it looks like an existing report. */
+let pendingDuplicate: LabReport | null = null;
 let insightsController: AbortController | null = null;
 
 /** Builds the adapter for the provider chosen in Settings, decrypting its key locally. */
@@ -140,18 +167,46 @@ export const useReportStore = create<ReportState>()((set, get) => ({
 
   selectReport: (id) => set({ activeId: id }),
 
-  analyzeFile: async (file) => {
+  analyzeFile: async (input, options = {}) => {
     get().cancelAnalysis();
+    pendingDuplicate = null;
+    const files: readonly File[] = input instanceof File ? [input] : input;
     const controller = new AbortController();
     analysisController = controller;
     const { signal } = controller;
-    set({ analysis: { ...IDLE_ANALYSIS, phase: "preparing", fileName: file.name } });
+    const fileName =
+      files.length > 1
+        ? `${files[0]?.name ?? "photo"} (+${files.length - 1} more)`
+        : (files[0]?.name ?? null);
+    set({ analysis: { ...IDLE_ANALYSIS, phase: "preparing", fileName } });
 
     try {
+      // Same file bytes as a saved report: ask before spending a provider call.
+      const sourceHash = await hashFiles(files).catch(() => null);
+      if (signal.aborted) return null;
+      const sameFile = options.allowDuplicate
+        ? null
+        : findDuplicate(get().myReports, { sourceHash });
+      if (sameFile) {
+        set((s) => ({
+          analysis: {
+            ...s.analysis,
+            phase: "duplicate",
+            duplicate: {
+              existingId: sameFile.report.id,
+              existingDate: sameFile.report.date,
+              reason: "file",
+            },
+          },
+        }));
+        return null;
+      }
+
       const provider = await resolveActiveProvider();
-      const upload = await prepareUpload(file, {
+      const upload = await prepareUpload(files, {
         redact: useSettingsStore.getState().redactPII,
         providerSupportsPdf: provider.capabilities.pdf,
+        providerId: provider.id,
       });
       if (signal.aborted) return null;
       set((s) => ({
@@ -168,19 +223,34 @@ export const useReportStore = create<ReportState>()((set, get) => ({
       if (signal.aborted) return null;
       const report: LabReport = {
         ...extracted,
+        sourceHash,
         insights: buildReferenceInsights(extracted.markers),
       };
 
-      set((s) => ({ analysis: { ...s.analysis, phase: "saving" } }));
-      await reportDb.saveReport(report);
-      const myReports = await reportDb.listReports();
-      set((s) => ({
-        myReports,
-        mode: "mine",
-        activeId: report.id,
-        analysis: { ...s.analysis, phase: "done" },
-      }));
-      return report;
+      const sameContent = options.allowDuplicate
+        ? null
+        : findDuplicate(get().myReports, {
+            sourceHash: null,
+            date: report.date,
+            markers: report.markers,
+          });
+      if (sameContent) {
+        pendingDuplicate = report;
+        set((s) => ({
+          analysis: {
+            ...s.analysis,
+            phase: "duplicate",
+            duplicate: {
+              existingId: sameContent.report.id,
+              existingDate: sameContent.report.date,
+              reason: "content",
+            },
+          },
+        }));
+        return null;
+      }
+
+      return await saveNewReport(report);
     } catch (error) {
       // A newer analysis may already be running; never clobber its state.
       const superseded = analysisController !== controller;
@@ -194,6 +264,27 @@ export const useReportStore = create<ReportState>()((set, get) => ({
     } finally {
       if (analysisController === controller) analysisController = null;
     }
+  },
+
+  saveDuplicateAnyway: async () => {
+    const report = pendingDuplicate;
+    pendingDuplicate = null;
+    if (!report) return null;
+    try {
+      return await saveNewReport(report);
+    } catch (error) {
+      set((s) => ({ analysis: { ...s.analysis, phase: "error", error: toErrorInfo(error) } }));
+      return null;
+    }
+  },
+
+  openExistingDuplicate: () => {
+    const existing = get().analysis.duplicate?.existingId;
+    pendingDuplicate = null;
+    set({
+      analysis: IDLE_ANALYSIS,
+      ...(existing ? { mode: "mine" as const, activeId: existing } : {}),
+    });
   },
 
   generateAIInsights: async () => {
@@ -292,6 +383,22 @@ export const useReportStore = create<ReportState>()((set, get) => ({
     if (get().mode === "mine") get().setMode("demo");
   },
 }));
+
+/** Saves a freshly analysed report and makes it the active one. */
+async function saveNewReport(report: LabReport): Promise<LabReport> {
+  useReportStore.setState((s) => ({
+    analysis: { ...s.analysis, phase: "saving", duplicate: null },
+  }));
+  await reportDb.saveReport(report);
+  const myReports = await reportDb.listReports();
+  useReportStore.setState((s) => ({
+    myReports,
+    mode: "mine",
+    activeId: report.id,
+    analysis: { ...s.analysis, phase: "done" },
+  }));
+  return report;
+}
 
 /** Applies `change` to a report, persists uploads, and keeps lists sorted by date. */
 async function replaceReport(id: string, change: (report: LabReport) => LabReport): Promise<void> {

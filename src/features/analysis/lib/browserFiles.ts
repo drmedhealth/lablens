@@ -9,7 +9,10 @@ import type { Attachment } from "@/lib/ai/types";
 import { bytesToBase64, fitWithin } from "./files";
 
 const MAX_IMAGE_SIDE = 2000;
-const MAX_RENDERED_PAGES = 4;
+/** Scanned PDFs are rendered to images only for providers that can't read PDFs (Ollama). */
+export const MAX_RENDERED_PAGES = 4;
+/** Long PDFs: only the first pages' text is read (lab results rarely run longer). */
+export const MAX_TEXT_PAGES = 30;
 const PDF_WORKER_URL = "/pdf.worker.min.mjs";
 
 async function canvasToJpegBase64(canvas: HTMLCanvasElement): Promise<string> {
@@ -63,14 +66,18 @@ async function withPdf<T>(
 
 export interface PdfText {
   text: string;
+  /** Total pages in the document. */
   pageCount: number;
+  /** Pages whose text was read (at most MAX_TEXT_PAGES). */
+  pagesRead: number;
 }
 
-/** Extracts the text layer of a PDF (empty for scanned documents). */
+/** Extracts the text layer of the first MAX_TEXT_PAGES pages (empty for scans). */
 export async function extractPdfText(bytes: Uint8Array): Promise<PdfText> {
   return withPdf(bytes, async (doc) => {
     const pages: string[] = [];
-    for (let i = 1; i <= doc.numPages; i++) {
+    const pagesRead = Math.min(doc.numPages, MAX_TEXT_PAGES);
+    for (let i = 1; i <= pagesRead; i++) {
       const page = await doc.getPage(i);
       const content = await page.getTextContent();
       const line = content.items
@@ -78,12 +85,18 @@ export async function extractPdfText(bytes: Uint8Array): Promise<PdfText> {
         .join("");
       pages.push(line);
     }
-    return { text: pages.join("\n\n").trim(), pageCount: doc.numPages };
+    return { text: pages.join("\n\n").trim(), pageCount: doc.numPages, pagesRead };
   });
 }
 
+export interface RenderedPages {
+  attachments: Attachment[];
+  /** Total pages in the document; more than attachments.length when capped. */
+  pageCount: number;
+}
+
 /** Renders the first pages of a PDF to JPEG images (for providers without PDF input). */
-export async function renderPdfPages(bytes: Uint8Array, name: string): Promise<Attachment[]> {
+export async function renderPdfPages(bytes: Uint8Array, name: string): Promise<RenderedPages> {
   return withPdf(bytes, async (doc) => {
     const attachments: Attachment[] = [];
     const count = Math.min(doc.numPages, MAX_RENDERED_PAGES);
@@ -103,6 +116,6 @@ export async function renderPdfPages(bytes: Uint8Array, name: string): Promise<A
         name: `${name} (page ${i})`,
       });
     }
-    return attachments;
+    return { attachments, pageCount: doc.numPages };
   });
 }

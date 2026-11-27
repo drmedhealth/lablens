@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, FileUp, KeyRound, Loader2, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { Check, Copy, FileUp, KeyRound, Loader2, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { toast } from "sonner";
 
@@ -15,7 +15,10 @@ import { useReportStore, type AnalysisPhase } from "@/stores/reportStore";
 import { selectIsProviderReady, useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
 
-import { ACCEPT_ATTRIBUTE, validateFile } from "../lib/files";
+import { formatDate } from "@/lib/utils/format";
+
+import { ACCEPT_ATTRIBUTE } from "../lib/files";
+import { validateSelection } from "../lib/prepare";
 
 const STEPS: { phase: Exclude<AnalysisPhase, "idle" | "done" | "error">; label: string }[] = [
   { phase: "preparing", label: "Reading file on your device" },
@@ -88,13 +91,15 @@ function Progress({
 
 export function UploadPanel() {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [lastFile, setLastFile] = useState<File | null>(null);
+
   const [dragging, setDragging] = useState(false);
 
   const analysis = useReportStore((s) => s.analysis);
   const analyzeFile = useReportStore((s) => s.analyzeFile);
   const cancel = useReportStore((s) => s.cancelAnalysis);
   const resetAnalysis = useReportStore((s) => s.resetAnalysis);
+  const saveDuplicateAnyway = useReportStore((s) => s.saveDuplicateAnyway);
+  const openExistingDuplicate = useReportStore((s) => s.openExistingDuplicate);
   const ready = useSettingsStore(selectIsProviderReady);
   const keysLoaded = useSettingsStore((s) => s.keysLoaded);
   const redactPII = useSettingsStore((s) => s.redactPII);
@@ -103,6 +108,11 @@ export function UploadPanel() {
   const openSettings = useUiStore((s) => s.openSettings);
   const uploadRequest = useUiStore((s) => s.uploadRequest);
   const setActiveTab = useUiStore((s) => s.setActiveTab);
+  const settingsOpen = useUiStore((s) => s.settingsOpen);
+  const pendingUpload = useUiStore((s) => s.pendingUpload);
+  const setPendingUpload = useUiStore((s) => s.setPendingUpload);
+  const lastFiles = useUiStore((s) => s.lastUpload);
+  const setLastFiles = useUiStore((s) => s.setLastUpload);
 
   const busy =
     analysis.phase === "preparing" ||
@@ -113,35 +123,50 @@ export function UploadPanel() {
     if (uploadRequest > 0) inputRef.current?.click();
   }, [uploadRequest]);
 
-  const start = async (file: File) => {
-    const validation = validateFile(file);
-    if (!validation.ok) {
-      toast.error(validation.error);
+  const announce = (report: Awaited<ReturnType<typeof analyzeFile>>) => {
+    if (!report) return;
+    setActiveTab("results");
+    toast.success("Report analysed", {
+      description: `${report.markers.length} markers extracted and saved to this browser.`,
+    });
+  };
+
+  const start = async (files: readonly File[], allowDuplicate = false) => {
+    const error = validateSelection(files);
+    if (error) {
+      toast.error(error);
       return;
     }
     if (!ready) {
+      // Keep the choice: it is analysed as soon as a key is saved.
+      setPendingUpload(files);
       toast.message("Add an API key first", {
-        description: "Open Settings to connect a provider.",
+        description: "Your file is kept on this device and analysed once a key is saved.",
       });
       openSettings();
       return;
     }
-    setLastFile(file);
-    const report = await analyzeFile(file);
-    if (report) {
-      setActiveTab("results");
-      toast.success("Report analysed", {
-        description: `${report.markers.length} markers extracted and saved to this browser.`,
-      });
-    }
+    setPendingUpload(null);
+    setLastFiles(files);
+    announce(await analyzeFile(files, { allowDuplicate }));
   };
+
+  // Resume a file chosen before a key existed, once a key is saved and Settings closes.
+  useEffect(() => {
+    if (!ready || settingsOpen || busy || !pendingUpload) return;
+    void start(pendingUpload);
+    // start is recreated each render; this effect only reacts to the key and pending file.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, settingsOpen, busy, pendingUpload]);
 
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setDragging(false);
-    const file = event.dataTransfer.files[0];
-    if (file && !busy) void start(file);
+    const files = Array.from(event.dataTransfer.files);
+    if (files.length > 0 && !busy) void start(files);
   };
+
+  const duplicate = analysis.phase === "duplicate" ? analysis.duplicate : null;
 
   const needsKeyAction = analysis.error?.kind === "auth" || analysis.error?.kind === "missing_key";
 
@@ -218,14 +243,77 @@ export function UploadPanel() {
                 aria-label="Upload lab report"
                 tabIndex={-1}
                 onChange={(e) => {
-                  const file = e.target.files?.[0];
+                  const files = Array.from(e.target.files ?? []);
                   e.target.value = "";
-                  if (file) void start(file);
+                  if (files.length > 0) void start(files);
                 }}
               />
             </motion.div>
           )}
         </AnimatePresence>
+
+        {pendingUpload && !busy ? (
+          <div
+            role="status"
+            className="rounded-2xl border border-border bg-surface-muted p-4 text-sm"
+          >
+            <p className="text-fg">
+              <strong className="font-semibold">{pendingUpload[0]?.name}</strong>
+              {pendingUpload.length > 1 ? ` and ${pendingUpload.length - 1} more` : ""} will be
+              analysed as soon as you save an API key.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" variant="violet" onClick={openSettings}>
+                Add an API key
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setPendingUpload(null)}>
+                Discard file
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {duplicate ? (
+          <div role="alert" className="rounded-2xl border border-high/40 bg-high-soft p-4 text-sm">
+            <p className="flex items-start gap-2 text-fg">
+              <Copy aria-hidden className="mt-0.5 size-4 shrink-0 text-high" />
+              {duplicate.reason === "file" ? (
+                <span>
+                  You already analysed this file: it&apos;s saved as the report from{" "}
+                  <strong>{formatDate(duplicate.existingDate)}</strong>. Nothing was sent to your
+                  provider.
+                </span>
+              ) : (
+                <span>
+                  This looks like a duplicate of your report from{" "}
+                  <strong>{formatDate(duplicate.existingDate)}</strong> (same date and results).
+                </span>
+              )}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" onClick={openExistingDuplicate}>
+                {duplicate.reason === "file" ? "Open the saved report" : "Skip, keep the saved one"}
+              </Button>
+              {duplicate.reason === "file" ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => lastFiles && void start(lastFiles, true)}
+                >
+                  Analyse anyway
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void saveDuplicateAnyway().then(announce)}
+                >
+                  Save as a new report
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : null}
 
         {analysis.phase === "error" && analysis.error ? (
           <ErrorPanel
@@ -234,8 +322,8 @@ export function UploadPanel() {
             hint={analysis.error.hint}
             actions={
               <>
-                {lastFile && !needsKeyAction ? (
-                  <Button size="sm" onClick={() => void start(lastFile)}>
+                {lastFiles && !needsKeyAction ? (
+                  <Button size="sm" onClick={() => void start(lastFiles)}>
                     Try again
                   </Button>
                 ) : null}

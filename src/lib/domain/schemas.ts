@@ -159,6 +159,8 @@ export const LabReportSchema = z.object({
   createdAt: z.string(),
   labName: z.string().nullable(),
   fileName: z.string().nullable(),
+  /** SHA-256 of the uploaded file bytes, used to spot duplicate uploads. */
+  sourceHash: z.string().nullable().default(null),
   source: z.enum(REPORT_SOURCES),
   markers: z.array(LabMarkerSchema),
   insights: ReportInsightsSchema.nullable(),

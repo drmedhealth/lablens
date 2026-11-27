@@ -179,3 +179,23 @@ describe("pipeline", () => {
     });
   });
 });
+
+describe("payloadLimitError", () => {
+  const attachment = (bytes: number) => ({
+    kind: "pdf" as const,
+    mediaType: "application/pdf" as const,
+    data: "A".repeat(bytes),
+    name: "lab-report.pdf",
+  });
+
+  it("rejects payloads over the provider's request limit with a clear message", async () => {
+    const { payloadLimitError } = await import("./files");
+    const big = [attachment(22 * 1024 * 1024)];
+    expect(payloadLimitError("gemini", "Google Gemini", big)).toMatch(
+      /too large for Google Gemini.*22 MB.*19 MB/,
+    );
+    expect(payloadLimitError("anthropic", "Anthropic", big)).toBeNull();
+    expect(payloadLimitError("ollama", "Ollama", big)).toBeNull();
+    expect(payloadLimitError("gemini", "Google Gemini", [attachment(1000)])).toBeNull();
+  });
+});

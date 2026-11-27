@@ -6,11 +6,14 @@ import {
   GENERIC_NAME,
   NO_IDENTIFIERS_NOTICE,
   prepareUpload,
+  renderedPagesNotice,
+  truncatedTextNotice,
   UNREDACTED_PHOTO_NOTICE,
   UNREDACTED_SCAN_NOTICE,
+  validateSelection,
 } from "./prepare";
 
-const pdfText = vi.hoisted(() => ({ value: "" }));
+const pdfText = vi.hoisted(() => ({ value: "", pages: 1 }));
 
 vi.mock("./browserFiles", () => ({
   prepareImage: vi.fn(async (file: File) => ({
@@ -19,10 +22,17 @@ vi.mock("./browserFiles", () => ({
     data: "aW1n",
     name: file.name,
   })),
-  extractPdfText: vi.fn(async () => ({ text: pdfText.value, pageCount: 1 })),
-  renderPdfPages: vi.fn(async (_bytes: Uint8Array, name: string) => [
-    { kind: "image", mediaType: "image/jpeg", data: "cGFnZQ==", name: `${name} (page 1)` },
-  ]),
+  extractPdfText: vi.fn(async () => ({
+    text: pdfText.value,
+    pageCount: pdfText.pages,
+    pagesRead: Math.min(pdfText.pages, 30),
+  })),
+  renderPdfPages: vi.fn(async (_bytes: Uint8Array, name: string) => ({
+    attachments: [
+      { kind: "image", mediaType: "image/jpeg", data: "cGFnZQ==", name: `${name} (page 1)` },
+    ],
+    pageCount: pdfText.pages,
+  })),
 }));
 
 const REPORT_TEXT = [
@@ -37,6 +47,7 @@ const photo = () => new File([new Uint8Array([1, 2, 3])], "Jane_Doe.jpg", { type
 
 beforeEach(() => {
   pdfText.value = "";
+  pdfText.pages = 1;
 });
 
 describe("prepareUpload privacy", () => {
@@ -86,5 +97,44 @@ describe("prepareUpload privacy", () => {
   it("does not warn about redaction when the user turned it off", async () => {
     const upload = await prepareUpload(photo(), { redact: false, providerSupportsPdf: true });
     expect(upload.notices).toEqual([]);
+  });
+});
+
+describe("prepareUpload limits and page caps", () => {
+  it("warns when only the first pages of a long PDF were read", async () => {
+    pdfText.value = REPORT_TEXT;
+    pdfText.pages = 45;
+    const upload = await prepareUpload(pdf(), { redact: false, providerSupportsPdf: false });
+    expect(upload.notices).toContain(truncatedTextNotice(30, 45));
+  });
+
+  it("warns when a scan is rendered to only the first pages for Ollama", async () => {
+    pdfText.pages = 9;
+    const upload = await prepareUpload(pdf(), {
+      redact: false,
+      providerSupportsPdf: false,
+      providerId: "ollama",
+    });
+    expect(upload.notices).toContain(renderedPagesNotice(1, 9));
+  });
+
+  it("sends several photos as pages of one report, never with their file names", async () => {
+    const upload = await prepareUpload([photo(), photo()], {
+      redact: true,
+      providerSupportsPdf: true,
+    });
+    if (upload.content.kind !== "attachments") throw new Error("expected attachments");
+    expect(upload.content.attachments.map((a) => a.name)).toEqual([
+      "lab-report (page 1)",
+      "lab-report (page 2)",
+    ]);
+    expect(upload.fileName).toBe("Jane_Doe.jpg (+1 more)");
+  });
+
+  it("validates multi-file selections", () => {
+    expect(validateSelection([])).toMatch(/Choose a file/);
+    expect(validateSelection([pdf(), photo()])).toMatch(/not both/);
+    expect(validateSelection(Array.from({ length: 9 }, photo))).toMatch(/at most 8/);
+    expect(validateSelection([photo(), photo()])).toBeNull();
   });
 });
