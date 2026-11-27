@@ -11,10 +11,10 @@ for your doctor. It runs entirely in your browser with **your own AI key**.
 > professional who knows your history. If you feel unwell, contact a clinician or emergency
 > services.
 
-**Live demo:** _coming soon_
+**Live app:** <https://lablens.org>
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/YOUR-USERNAME/lablens)
-[![CI](https://github.com/YOUR-USERNAME/lablens/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR-USERNAME/lablens/actions/workflows/ci.yml)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/drmedhealth/lablens)
+[![CI](https://github.com/drmedhealth/lablens/actions/workflows/ci.yml/badge.svg)](https://github.com/drmedhealth/lablens/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-0b7285)
 
 <!-- Screenshots of the demo mode. Replace with fresh captures when the UI changes. -->
@@ -90,7 +90,7 @@ See the [threat model](docs/ARCHITECTURE.md#privacy-and-threat-model).
 Requirements: **Node.js 20.19+** and npm 10+.
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/lablens.git
+git clone https://github.com/drmedhealth/lablens.git
 cd lablens
 npm install
 npm run dev
@@ -137,10 +137,10 @@ paste it. Pick a **vision-capable** model.
 2. Allow the LabLens origin to call Ollama from the browser with `OLLAMA_ORIGINS`:
    ```bash
    # macOS / Linux
-   OLLAMA_ORIGINS="http://localhost:3000,https://your-lablens-domain" ollama serve
+   OLLAMA_ORIGINS="http://localhost:3000,https://lablens.org" ollama serve
 
    # Windows (PowerShell): set it, then restart Ollama
-   setx OLLAMA_ORIGINS "http://localhost:3000,https://your-lablens-domain"
+   setx OLLAMA_ORIGINS "http://localhost:3000,https://lablens.org"
    ```
    On macOS with the desktop app, use `launchctl setenv OLLAMA_ORIGINS "…"` and restart Ollama.
 3. In Settings, choose **Ollama**, keep the base URL `http://localhost:11434` (or change it),
@@ -154,7 +154,7 @@ use another host, add it to `connect-src` in `render.yaml`.
 
 ### Render (recommended)
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/YOUR-USERNAME/lablens)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/drmedhealth/lablens)
 
 The repo includes a [`render.yaml`](render.yaml) Blueprint for a **Static Site**:
 

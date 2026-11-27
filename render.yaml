@@ -1,9 +1,12 @@
 # Render Blueprint: deploys LabLens as a free Static Site.
 # https://render.com/docs/blueprint-spec
 #
-# LabLens is a single-page static export (Next.js `output: "export"` -> ./out).
-# No rewrite rule is needed: there is one route ("/") and Next.js emits 404.html,
-# which Render serves for unknown paths.
+# LabLens is a static export (Next.js `output: "export"` -> ./out). Each page is
+# emitted as <route>.html; the rewrites below serve them at clean URLs. Next.js
+# also emits 404.html, which Render serves for unknown paths.
+#
+# Custom domain: lablens.org (registered at Hostinger). See README "Deploy" for
+# the DNS records (apex ALIAS/A record and a www CNAME to the Render host).
 services:
   - type: web
     name: lablens
@@ -11,14 +14,28 @@ services:
     buildCommand: npm ci && npm run build
     staticPublishPath: ./out
     pullRequestPreviewsEnabled: true
+    domains:
+      - lablens.org
+      - www.lablens.org
     envVars:
       - key: NODE_VERSION
         value: "22"
       - key: HUSKY
         value: "0"
-      # Public URL used for canonical/OpenGraph/sitemap links. Set it in the dashboard.
+      # Public URL used for canonical/OpenGraph/sitemap links. Production builds
+      # default to https://lablens.org and never use a localhost value.
       - key: NEXT_PUBLIC_SITE_URL
-        sync: false
+        value: https://lablens.org
+    routes:
+      - type: rewrite
+        source: /privacy
+        destination: /privacy.html
+      - type: rewrite
+        source: /terms
+        destination: /terms.html
+      - type: rewrite
+        source: /support
+        destination: /support.html
     headers:
       # Security headers --------------------------------------------------------
       - path: /*
