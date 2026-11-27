@@ -18,11 +18,13 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useMemo } from "react";
+import { toast } from "sonner";
 
 import { Kbd } from "@/components/ui/Kbd";
 import { exportMarkdown, printSummary } from "@/features/export/lib/actions";
 import { useHotkeys, type Hotkey } from "@/hooks/useHotkeys";
 import { selectActiveReport, useReportStore } from "@/stores/reportStore";
+import { selectIsProviderReady, useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore, type WorkspaceTab } from "@/stores/uiStore";
 
 interface Action {
@@ -95,6 +97,13 @@ export function CommandPalette() {
       group: "Report",
       icon: Sparkles,
       run: () => {
+        if (!selectIsProviderReady(useSettingsStore.getState())) {
+          toast.message("Add an API key first", {
+            description: "AI explanations need a provider. Settings is open.",
+          });
+          useUiStore.getState().openSettings();
+          return;
+        }
         goToTab("insights");
         void useReportStore.getState().generateAIInsights();
       },

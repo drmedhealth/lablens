@@ -15,7 +15,12 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
 
 import { SCENE_PALETTES } from "../lib/palette";
-import { resolveRenderProfile } from "../lib/quality";
+import {
+  markVisit,
+  resolveRenderProfile,
+  safeStorage,
+  shouldAnnounceDowngrade,
+} from "../lib/quality";
 import { OrganLegend } from "./OrganLegend";
 import { StaticBody } from "./StaticBody";
 
@@ -25,6 +30,13 @@ const BodyCanvas = dynamic(() => import("./BodyCanvas"), {
 });
 
 let webglSupport: boolean | null = null;
+
+/** Whether this browser had opened LabLens before this page load (computed once). */
+let returningVisitor: boolean | null = null;
+function isReturningVisitor(): boolean {
+  returningVisitor ??= markVisit(safeStorage());
+  return returningVisitor;
+}
 function supportsWebGL(): boolean {
   if (webglSupport === null) {
     try {
@@ -50,6 +62,10 @@ export function BodyScene() {
   const [inView, setInView] = useState(true);
   const container = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    isReturningVisitor();
+  }, []);
+
   const activity = useMemo(() => computeOrganActivity(report?.markers ?? []), [report]);
   const palette = SCENE_PALETTES[resolvedTheme === "light" ? "light" : "dark"];
   const profile = resolveRenderProfile({ quality, autoDowngraded, reducedMotion });
@@ -74,9 +90,13 @@ export function BodyScene() {
   const handleDowngrade = () => {
     if (quality !== "auto" || autoDowngraded) return;
     setAutoDowngraded(true);
-    toast.info("3D quality lowered", {
-      description: "LabLens reduced effects to keep things smooth.",
-    });
+    // The "Low-power mode" badge always shows; the toast appears at most once,
+    // and never on a first visit.
+    if (shouldAnnounceDowngrade(safeStorage(), isReturningVisitor())) {
+      toast.info("3D quality lowered", {
+        description: "LabLens reduced effects to keep things smooth.",
+      });
+    }
   };
 
   return (

@@ -54,7 +54,7 @@ describe("buildMarkdownSummary", () => {
     const md = buildMarkdownSummary(latest!, latest!.insights);
     expect(md).toContain("# Lab report summary: 2026-10-14");
     expect(md).toContain(DISCLAIMER);
-    expect(md).toContain("| ALT | 68 U/L | 7 – 56 | High |");
+    expect(md).toContain("| ALT | 68 U/L | 7 – 56 U/L | High |");
     expect(md).toContain("## Questions to ask your doctor");
     expect(md).toContain("offline reference library");
   });

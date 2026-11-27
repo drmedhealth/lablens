@@ -34,6 +34,14 @@ function escapeCell(text: string): string {
   return inline(text).replace(/\|/g, "\\|");
 }
 
+/** Reference range with the marker's unit, e.g. "7 – 56 U/L". */
+export function formatReference(
+  marker: Pick<LabMarker, "referenceLow" | "referenceHigh" | "referenceText" | "unit">,
+): string {
+  const range = formatRange(marker);
+  return marker.unit && range !== "—" ? `${range} ${marker.unit}` : range;
+}
+
 export function formatMarkerValue(marker: Pick<LabMarker, "value" | "valueText" | "unit">): string {
   const value = marker.valueText || (marker.value == null ? "—" : String(marker.value));
   return marker.unit ? `${value} ${marker.unit}` : value;
@@ -81,7 +89,7 @@ export function buildMarkdownSummary(report: LabReport, insights: ReportInsights
   for (const m of report.markers) {
     lines.push(
       `| ${escapeCell(m.displayName)} | ${escapeCell(formatMarkerValue(m))} | ${escapeCell(
-        formatRange(m),
+        formatReference(m),
       )} | ${STATUS_LABEL[m.status]} |`,
     );
   }

@@ -12,6 +12,22 @@ import { ORGAN_SHAPES, FLOW_POINTS, type ShapeSpec } from "../lib/anatomy";
 import { organColor, type ScenePalette } from "../lib/palette";
 import type { RenderProfile } from "../lib/quality";
 
+/*
+ * React Three Fiber 9 creates a THREE.Clock for every canvas, and three r183+
+ * logs a deprecation warning for it. The warning comes from the library, not our
+ * code, so that one message is dropped; every other three.js message is passed on.
+ */
+const CLOCK_DEPRECATION = "Clock: This module has been deprecated";
+THREE.setConsoleFunction(
+  (level: "log" | "warn" | "error", message: string, ...params: unknown[]) => {
+    if (level === "warn" && typeof message === "string" && message.includes(CLOCK_DEPRECATION)) {
+      return;
+    }
+    if (level === "error") console.error(message, ...params);
+    else console.warn(message, ...params);
+  },
+);
+
 export interface BodyCanvasProps {
   activity: Record<BodyOrgan, OrganActivity>;
   palette: ScenePalette;

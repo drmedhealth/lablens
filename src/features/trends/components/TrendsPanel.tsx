@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ORGAN_LABELS } from "@/lib/domain/organs";
 import type { LabReport } from "@/lib/domain/schemas";
-import { buildTrendSeries, type TrendSeries } from "@/lib/domain/trends";
+import { buildTrendSeries, trendsEmptyReason, type TrendSeries } from "@/lib/domain/trends";
 import { cn } from "@/lib/utils/cn";
 import { formatDate, formatNumber, formatPercent } from "@/lib/utils/format";
 import { useUiStore } from "@/stores/uiStore";
@@ -88,12 +88,23 @@ export function TrendsPanel({ reports }: { reports: readonly LabReport[] }) {
   const [showTable, setShowTable] = useState(false);
   const requestUpload = useUiStore((s) => s.requestUpload);
 
-  if (reports.length < 2 || series.length === 0) {
+  const empty = trendsEmptyReason(reports, series);
+  if (empty === "too-few-reports") {
     return (
       <EmptyState
         icon={<LineChart className="size-5" />}
         title="Trends need at least two reports"
         description="Upload another report from a different date. LabLens stores each one in this browser, keyed by date, and charts every marker that appears in both."
+        action={<Button onClick={requestUpload}>Upload another report</Button>}
+      />
+    );
+  }
+  if (empty === "no-shared-markers") {
+    return (
+      <EmptyState
+        icon={<LineChart className="size-5" />}
+        title="No markers in common yet"
+        description={`You have ${reports.length} reports, but no marker has a numeric result in at least two of them with a comparable unit. Trends appear once the same test is repeated.`}
         action={<Button onClick={requestUpload}>Upload another report</Button>}
       />
     );
@@ -166,6 +177,13 @@ export function TrendsPanel({ reports }: { reports: readonly LabReport[] }) {
             {showTable ? "Show chart" : "Show table"}
           </Button>
         </header>
+        {selected.hiddenPoints > 0 ? (
+          <p role="note" className="rounded-xl bg-surface-muted px-3 py-2 text-xs text-fg-muted">
+            {selected.hiddenPoints} {selected.hiddenPoints === 1 ? "point" : "points"} hidden:
+            different unit ({selected.hiddenUnits.join(", ")}), so they can&apos;t be drawn on the
+            same scale.
+          </p>
+        ) : null}
         {showTable ? <DataTable series={selected} /> : <TrendChart series={selected} />}
       </section>
     </div>

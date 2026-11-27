@@ -30,6 +30,7 @@ import {
   type SceneQuality,
 } from "@/lib/domain/schemas";
 import { cn } from "@/lib/utils/cn";
+import { withArticle } from "@/lib/utils/format";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
 
@@ -241,7 +242,8 @@ export function SettingsDrawer() {
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 text-accent underline"
                       >
-                        Get a {meta.label} key <ExternalLink aria-hidden className="size-3" />
+                        Get {withArticle(meta.label)} key{" "}
+                        <ExternalLink aria-hidden className="size-3" />
                       </a>
                     ) : null
                   }

@@ -29,6 +29,21 @@ export interface TrendSeries {
   points: TrendPoint[];
   latestStatus: MarkerStatus;
   delta: TrendDelta;
+  /** Points left off the chart because they use a unit that can't be compared. */
+  hiddenPoints: number;
+  /** The units of the hidden points, as printed. */
+  hiddenUnits: string[];
+}
+
+export type TrendsEmptyReason = "too-few-reports" | "no-shared-markers";
+
+/** Why there is nothing to chart, or null when there are series to show. */
+export function trendsEmptyReason(
+  reports: readonly LabReport[],
+  series: readonly TrendSeries[],
+): TrendsEmptyReason | null {
+  if (reports.length < 2) return "too-few-reports";
+  return series.length === 0 ? "no-shared-markers" : null;
 }
 
 const FLAT_THRESHOLD_PERCENT = 2;
@@ -94,8 +109,9 @@ export function computeDelta(
 
 /**
  * Builds one series per marker that has numeric values in at least two reports.
- * Points with a unit different from the latest report are skipped so the
- * chart never mixes units. Series are ordered with out-of-range markers first.
+ * Points with a unit different from the latest report are left off (and
+ * counted in `hiddenPoints`) so the chart never mixes units. Series are ordered
+ * with out-of-range markers first.
  */
 export function buildTrendSeries(reports: readonly LabReport[]): TrendSeries[] {
   const sorted = [...reports].sort((a, b) => a.date.localeCompare(b.date));
@@ -116,6 +132,7 @@ export function buildTrendSeries(reports: readonly LabReport[]): TrendSeries[] {
     const latest = entries.at(-1);
     if (!latest) continue;
     const unit = normaliseUnit(latest.marker.unit);
+    const hidden = entries.filter((e) => normaliseUnit(e.marker.unit) !== unit);
     const points: TrendPoint[] = entries
       .filter((e) => normaliseUnit(e.marker.unit) === unit && e.marker.value != null)
       .map((e) => ({
@@ -139,6 +156,8 @@ export function buildTrendSeries(reports: readonly LabReport[]): TrendSeries[] {
       points,
       latestStatus: last.status,
       delta: computeDelta(prev.value, last.value, range),
+      hiddenPoints: hidden.length,
+      hiddenUnits: [...new Set(hidden.map((e) => e.marker.unit ?? "no unit"))],
     });
   }
 

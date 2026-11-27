@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { FileDown, FileSearch, LineChart, ListChecks, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
-import { Disclaimer } from "@/components/ui/Disclaimer";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { ErrorPanel } from "@/components/ui/ErrorPanel";
@@ -114,7 +113,6 @@ export function Workspace() {
               <DateEstimateWarning report={report} />
               <CriticalCallout report={report} />
               <SummaryStats report={report} />
-              <Disclaimer compact />
               {report.source === "upload" ? (
                 <p role="note" className="text-xs text-fg-muted">
                   These values were read from your file by AI and can contain mistakes. Check every

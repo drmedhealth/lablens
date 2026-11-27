@@ -3,8 +3,7 @@
 import { PROVIDER_META } from "@/lib/ai/registry";
 import { CRITICAL_DETAIL, CRITICAL_HEADLINE, findCriticalValues } from "@/lib/domain/critical";
 import { abnormalMarkers } from "@/lib/domain/insights";
-import { formatRange } from "@/lib/domain/status";
-import { DISCLAIMER, formatMarkerValue } from "@/lib/domain/summary";
+import { DISCLAIMER, formatMarkerValue, formatReference } from "@/lib/domain/summary";
 import { formatDate } from "@/lib/utils/format";
 import { selectActiveReport, useReportStore } from "@/stores/reportStore";
 
@@ -81,7 +80,7 @@ export function PrintSummary() {
               <tr key={m.id} className={m.status === "normal" ? "" : "font-bold"}>
                 <td className="border border-black px-2 py-1">{m.displayName}</td>
                 <td className="border border-black px-2 py-1">{formatMarkerValue(m)}</td>
-                <td className="border border-black px-2 py-1">{formatRange(m)}</td>
+                <td className="border border-black px-2 py-1">{formatReference(m)}</td>
                 <td className="border border-black px-2 py-1">{STATUS_TEXT[m.status]}</td>
               </tr>
             ))}

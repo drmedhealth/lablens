@@ -83,3 +83,27 @@ describe("chart geometry", () => {
     expect(nearestIndex([0, 50, 100], 70)).toBe(1);
   });
 });
+
+describe("low-power toast", () => {
+  function memoryStorage() {
+    const map = new Map<string, string>();
+    return {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, v),
+    };
+  }
+
+  it("never shows on a first visit and at most once afterwards", async () => {
+    const { markVisit, shouldAnnounceDowngrade } = await import("./hero/lib/quality");
+    const storage = memoryStorage();
+    const first = markVisit(storage);
+    expect(first).toBe(false);
+    expect(shouldAnnounceDowngrade(storage, first)).toBe(false);
+
+    const second = markVisit(storage);
+    expect(second).toBe(true);
+    expect(shouldAnnounceDowngrade(storage, second)).toBe(true);
+    expect(shouldAnnounceDowngrade(storage, markVisit(storage))).toBe(false);
+    expect(shouldAnnounceDowngrade(null, true)).toBe(false);
+  });
+});

@@ -49,3 +49,53 @@ export function resolveRenderProfile(input: {
         : HIGH;
   return input.reducedMotion ? { ...base, animate: false } : base;
 }
+
+/** Minimal storage interface so the toast logic is testable without a browser. */
+export interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+const VISITED_KEY = "lablens.visited";
+const DOWNGRADE_TOAST_KEY = "lablens.lowPowerToastShown";
+
+export function safeStorage(): KeyValueStorage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Records this visit and returns whether the app had been opened before in this
+ * browser. Call once per page load.
+ */
+export function markVisit(storage: KeyValueStorage | null): boolean {
+  try {
+    if (!storage) return false;
+    const returning = storage.getItem(VISITED_KEY) !== null;
+    if (!returning) storage.setItem(VISITED_KEY, "1");
+    return returning;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True at most once per browser, and never during the first visit, so the
+ * low-power notice doesn't greet new users.
+ */
+export function shouldAnnounceDowngrade(
+  storage: KeyValueStorage | null,
+  returningVisitor: boolean,
+): boolean {
+  try {
+    if (!storage || !returningVisitor) return false;
+    if (storage.getItem(DOWNGRADE_TOAST_KEY) !== null) return false;
+    storage.setItem(DOWNGRADE_TOAST_KEY, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}

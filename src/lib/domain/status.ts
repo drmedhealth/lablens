@@ -136,12 +136,50 @@ function statusFromFlag(flag: LabFlag | null): StatusResult {
   }
 }
 
+export type QualitativeResult = "positive" | "negative";
+
+const NEGATIVE_RESULT =
+  /\b(?:negative|neg|non[-\s]?reactive|not\s+detected|undetected|none\s+detected|absent|nil)\b/i;
+const POSITIVE_RESULT = /\b(?:positive|pos|reactive|detected|present)\b/i;
+/** Blood group results ("B Positive", "Rh positive") are not abnormal findings. */
+const BLOOD_GROUP = /\b(?:blood\s*(?:group|type)|abo|rh(?:esus)?(?:\s*(?:factor|type|d))?)\b/i;
+
+/** Reads a qualitative result such as "Positive", "Non-reactive" or "Not detected". */
+export function classifyQualitative(text: string | null | undefined): QualitativeResult | null {
+  if (!text) return null;
+  if (NEGATIVE_RESULT.test(text)) return "negative";
+  if (POSITIVE_RESULT.test(text)) return "positive";
+  return null;
+}
+
+/**
+ * Status for a non-numeric result with no printed flag: Positive/Reactive/Detected
+ * is abnormal and Negative/Non-reactive/Not detected is normal, unless the printed
+ * reference says the opposite is expected (e.g. reference "Positive").
+ */
+export function qualitativeStatus(input: {
+  valueText?: string | null;
+  referenceText?: string | null;
+  name?: string | null;
+}): StatusResult | null {
+  if (input.name && BLOOD_GROUP.test(input.name)) return null;
+  const result = classifyQualitative(input.valueText);
+  if (!result) return null;
+  const expected = classifyQualitative(input.referenceText) ?? "negative";
+  return result === expected
+    ? { status: "normal", severity: "none" }
+    : { status: "abnormal", severity: "mild" };
+}
+
 /**
  * Computes status and severity. Numeric comparison against the reference range
  * wins; the lab's printed flag is used as a fallback and to mark critical values.
+ * Non-numeric results without a flag are read as qualitative (Positive/Negative).
  */
 export function computeStatus(input: {
   value: number | null;
+  valueText?: string | null;
+  name?: string | null;
   referenceLow: number | null;
   referenceHigh: number | null;
   referenceText: string | null;
@@ -150,6 +188,10 @@ export function computeStatus(input: {
   const range = resolveRange(input);
   const hasRange = range.low != null || range.high != null;
 
+  if (input.value == null && input.flag == null) {
+    const qualitative = qualitativeStatus(input);
+    if (qualitative) return qualitative;
+  }
   if (input.value == null || !hasRange) return statusFromFlag(input.flag);
 
   const deviation = rangeDeviation(input.value, range);

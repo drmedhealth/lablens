@@ -105,3 +105,24 @@ describe("markerIdentity", () => {
     expect(markerIdentity({ key: "alt", name: "АЛТ", id: "1" })).toBe("alt");
   });
 });
+
+describe("hidden points and empty reasons", () => {
+  it("counts points left off because of a different unit", async () => {
+    const { trendsEmptyReason } = await import("./trends");
+    const all = buildDemoReports();
+    const oldest = all.at(-1)!;
+    const changed = {
+      ...oldest,
+      markers: oldest.markers.map((m) => (m.key === "alt" ? { ...m, unit: "ukat/L" } : m)),
+    };
+    const result = buildTrendSeries([all[0]!, all[1]!, changed]);
+    const alt = result.find((s) => s.id === "alt");
+    expect(alt?.points).toHaveLength(2);
+    expect(alt?.hiddenPoints).toBe(1);
+    expect(alt?.hiddenUnits).toEqual(["ukat/L"]);
+
+    expect(trendsEmptyReason(all.slice(0, 1), [])).toBe("too-few-reports");
+    expect(trendsEmptyReason(all, [])).toBe("no-shared-markers");
+    expect(trendsEmptyReason(all, result)).toBeNull();
+  });
+});
