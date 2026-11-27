@@ -102,6 +102,7 @@ export function buildReferenceInsights(
     overview: buildReferenceOverview(markers),
     markers: abnormalMarkers(markers).map(referenceInsight),
     doctorQuestions: buildDoctorQuestions(markers),
+    language: "en",
     source: "reference",
     provider: null,
     model: null,

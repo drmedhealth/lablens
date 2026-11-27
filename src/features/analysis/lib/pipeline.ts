@@ -15,11 +15,12 @@ import {
 import type { PreparedUpload } from "./prepare";
 import {
   EXTRACTION_SYSTEM,
-  INSIGHTS_SYSTEM,
-  OVERVIEW_SYSTEM,
   buildExtractionMessages,
   buildInsightsMessages,
   buildOverviewMessages,
+  insightsSystem,
+  overviewSystem,
+  type InsightContext,
 } from "./prompts";
 
 export async function extractReport(
@@ -79,6 +80,7 @@ export async function generateInsights(
   markers: readonly LabMarker[],
   signal?: AbortSignal,
   callbacks: InsightCallbacks = {},
+  context: InsightContext = {},
 ): Promise<ReportInsights> {
   const abnormal = abnormalMarkers(markers);
   const fallback = buildReferenceInsights(markers);
@@ -86,7 +88,7 @@ export async function generateInsights(
   const overviewTask = (async () => {
     let text = "";
     for await (const delta of provider.streamText({
-      system: OVERVIEW_SYSTEM,
+      system: overviewSystem(context),
       messages: buildOverviewMessages(markers),
       signal,
     })) {
@@ -102,7 +104,7 @@ export async function generateInsights(
       : provider.generateJSON({
           schema: InsightsResponseSchema,
           schemaName: "lab_marker_explanations",
-          system: INSIGHTS_SYSTEM,
+          system: insightsSystem(context),
           messages: buildInsightsMessages(markers),
           signal,
         });
@@ -114,6 +116,7 @@ export async function generateInsights(
     markers: mergeMarkerInsights(abnormal, details.markers),
     doctorQuestions:
       details.doctorQuestions.length > 0 ? details.doctorQuestions : fallback.doctorQuestions,
+    language: context.language ?? "en",
     source: "ai",
     provider: provider.id,
     model: provider.model,

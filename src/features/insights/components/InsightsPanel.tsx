@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PROVIDER_META } from "@/lib/ai/registry";
 import { abnormalMarkers } from "@/lib/domain/insights";
+import { LANGUAGE_PROMPT_NAMES } from "@/lib/domain/languages";
 import type { LabReport } from "@/lib/domain/schemas";
 import { formatMarkerValue } from "@/lib/domain/summary";
 import { Reveal } from "@/components/ui/Reveal";
@@ -22,8 +23,8 @@ function SourceBadge({ report }: { report: LabReport }) {
   if (!insights) return null;
   const text =
     insights.source === "ai"
-      ? `AI · ${insights.provider ? PROVIDER_META[insights.provider].label : "provider"} · ${insights.model ?? ""}`
-      : "Offline reference library";
+      ? `AI · ${insights.provider ? PROVIDER_META[insights.provider].label : "provider"} · ${insights.model ?? ""} · ${LANGUAGE_PROMPT_NAMES[insights.language]}`
+      : "Offline reference library · English";
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-muted px-2.5 py-1 text-xs font-medium text-fg-muted">
       {insights.source === "ai" ? (
@@ -72,6 +73,11 @@ export function InsightsPanel({ report }: { report: LabReport }) {
   const failed = job.status === "error" && job.reportId === report.id;
   const insights = report.insights;
   const abnormal = abnormalMarkers(report.markers);
+  const language = useSettingsStore((s) => s.explanationLanguage);
+  const offlineNotice =
+    insights?.source !== "ai" && language !== "en"
+      ? "These explanations come from the offline library and are in English. Generate AI explanations to get them in your chosen language."
+      : null;
 
   return (
     <div className="space-y-5">
@@ -110,6 +116,12 @@ export function InsightsPanel({ report }: { report: LabReport }) {
         </div>
       </div>
 
+      {offlineNotice ? (
+        <p role="note" className="rounded-xl bg-surface-muted px-3 py-2 text-xs text-fg-muted">
+          {offlineNotice}
+        </p>
+      ) : null}
+
       {failed && job.error ? (
         <ErrorPanel
           title="Couldn't generate explanations"
@@ -133,7 +145,11 @@ export function InsightsPanel({ report }: { report: LabReport }) {
         <div aria-live="polite" aria-busy={running}>
           {running ? (
             job.overviewDraft ? (
-              <p className="typing-caret mt-2 text-sm leading-relaxed text-fg-muted">
+              <p
+                lang={language}
+                dir="auto"
+                className="typing-caret mt-2 text-sm leading-relaxed text-fg-muted"
+              >
                 {job.overviewDraft}
               </p>
             ) : (
@@ -144,7 +160,11 @@ export function InsightsPanel({ report }: { report: LabReport }) {
               </div>
             )
           ) : (
-            <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+            <p
+              lang={insights?.language ?? "en"}
+              dir="auto"
+              className="mt-2 text-sm leading-relaxed text-fg-muted"
+            >
               {insights?.overview ?? "Explanations haven't been generated for this report yet."}
             </p>
           )}
@@ -194,7 +214,7 @@ export function InsightsPanel({ report }: { report: LabReport }) {
                     <StatusBadge status={marker.status} severity={marker.severity} />
                   </header>
                   {insight ? (
-                    <>
+                    <div lang={insights?.language ?? "en"} dir="auto" className="space-y-4">
                       <p className="text-sm leading-relaxed text-fg-muted">
                         {insight.whatItMeasures}
                       </p>
@@ -208,7 +228,7 @@ export function InsightsPanel({ report }: { report: LabReport }) {
                         icon={<Leaf aria-hidden className="size-4 text-normal" />}
                         items={insight.lifestyleFactors}
                       />
-                    </>
+                    </div>
                   ) : (
                     <p className="text-sm text-fg-muted">No explanation available yet.</p>
                   )}

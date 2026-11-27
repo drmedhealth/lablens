@@ -199,3 +199,29 @@ describe("payloadLimitError", () => {
     expect(payloadLimitError("gemini", "Google Gemini", [attachment(1000)])).toBeNull();
   });
 });
+
+describe("explanation language and profile context", () => {
+  it("asks for the chosen language but keeps marker names untranslated", async () => {
+    const { insightsSystem, overviewSystem } = await import("./prompts");
+    expect(insightsSystem()).not.toMatch(/Write all of your output/);
+    const es = insightsSystem({ language: "es" });
+    expect(es).toMatch(/Write all of your output in Spanish/);
+    expect(es).toMatch(/keep every "name" field exactly as given/);
+    expect(overviewSystem({ language: "zh" })).toMatch(/Simplified Chinese/);
+  });
+
+  it("sends only an age band and sex, never the exact age", async () => {
+    const { contextRules, ageBand } = await import("./prompts");
+    expect(ageBand(47)).toBe("40-49");
+    const rules = contextRules({ profile: { sex: "female", ageYears: 47 } });
+    expect(rules).toMatch(/sex: female, age band: 40-49/);
+    expect(rules).not.toMatch(/47/);
+    expect(contextRules({ profile: { sex: null, ageYears: null } })).toBe("");
+  });
+
+  it("records the language on generated insights", async () => {
+    const provider = fakeProvider({ markers: [], doctorQuestions: ["¿Q?"] }, ["Hola"]);
+    const insights = await generateInsights(provider, markers, undefined, {}, { language: "es" });
+    expect(insights.language).toBe("es");
+  });
+});

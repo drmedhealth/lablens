@@ -308,11 +308,20 @@ export const useReportStore = create<ReportState>()((set, get) => ({
     try {
       const provider = await resolveActiveProvider();
       const isCurrent = () => insightsController === controller && !controller.signal.aborted;
-      const insights = await generateInsights(provider, report.markers, controller.signal, {
-        onOverviewDelta: (text) => {
-          if (isCurrent()) set((s) => ({ insightsJob: { ...s.insightsJob, overviewDraft: text } }));
+      const { explanationLanguage, profile } = useSettingsStore.getState();
+      const insights = await generateInsights(
+        provider,
+        report.markers,
+        controller.signal,
+        {
+          onOverviewDelta: (text) => {
+            if (isCurrent()) {
+              set((s) => ({ insightsJob: { ...s.insightsJob, overviewDraft: text } }));
+            }
+          },
         },
-      });
+        { language: explanationLanguage, profile },
+      );
       if (!isCurrent()) return;
       const updated: LabReport = { ...report, insights };
       if (report.source === "upload") {

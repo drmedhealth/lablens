@@ -1,6 +1,8 @@
 import type { ChatMessage } from "@/lib/ai/types";
 import { abnormalMarkers } from "@/lib/domain/insights";
+import { LANGUAGE_PROMPT_NAMES, type LanguageCode } from "@/lib/domain/languages";
 import type { LabMarker } from "@/lib/domain/schemas";
+import type { Profile } from "@/lib/domain/settings";
 import { formatRange } from "@/lib/domain/status";
 
 import type { PreparedContent } from "./prepare";
@@ -55,6 +57,48 @@ Then return 4–8 specific, practical doctorQuestions tailored to these results.
 export const OVERVIEW_SYSTEM = `You summarise blood test results for patients.
 ${SAFETY_RULES}
 Write 120–180 words of flowing plain text (no headings, no lists, no Markdown). Start directly with the summary.`;
+
+/** Optional context for explanations: output language and the user's profile. */
+export interface InsightContext {
+  language?: LanguageCode;
+  profile?: Profile | null;
+}
+
+/** "40-49" style age band; the exact age is never sent. */
+export function ageBand(age: number): string {
+  const start = Math.floor(age / 10) * 10;
+  return `${start}-${start + 9}`;
+}
+
+/** Extra system-prompt rules for the chosen language and optional profile. */
+export function contextRules(context: InsightContext = {}): string {
+  const rules: string[] = [];
+  const language = context.language ?? "en";
+  if (language !== "en") {
+    rules.push(
+      `- Write all of your output in ${LANGUAGE_PROMPT_NAMES[language]}. In JSON, keep every "name" field exactly as given in the input (do not translate marker names), and translate every other text field.`,
+    );
+  }
+  const profile = context.profile;
+  if (profile && (profile.sex || profile.ageYears != null)) {
+    const parts = [
+      profile.sex ? `sex: ${profile.sex}` : null,
+      profile.ageYears != null ? `age band: ${ageBand(profile.ageYears)}` : null,
+    ].filter(Boolean);
+    rules.push(
+      `- Optional context the user chose to share (${parts.join(", ")}). Use it only to tailor general explanations; do not assume anything else.`,
+    );
+  }
+  return rules.length > 0 ? `\n${rules.join("\n")}` : "";
+}
+
+export function insightsSystem(context: InsightContext = {}): string {
+  return INSIGHTS_SYSTEM + contextRules(context);
+}
+
+export function overviewSystem(context: InsightContext = {}): string {
+  return OVERVIEW_SYSTEM + contextRules(context);
+}
 
 function describeMarker(m: LabMarker): string {
   const value = m.value ?? m.valueText;

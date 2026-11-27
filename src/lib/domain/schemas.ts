@@ -8,6 +8,8 @@
  */
 import { z } from "zod";
 
+import { LanguageCodeSchema } from "./languages";
+
 /* -------------------------------------------------------------------------- */
 /* Providers & settings                                                        */
 /* -------------------------------------------------------------------------- */
@@ -130,6 +132,8 @@ export const INSIGHT_SOURCES = ["ai", "reference"] as const;
 
 export const ReportInsightsSchema = InsightsResponseSchema.extend({
   overview: z.string(),
+  /** Language the explanations are written in (the offline library is English only). */
+  language: LanguageCodeSchema.default("en"),
   source: z.enum(INSIGHT_SOURCES),
   provider: ProviderIdSchema.nullable(),
   model: z.string().nullable(),

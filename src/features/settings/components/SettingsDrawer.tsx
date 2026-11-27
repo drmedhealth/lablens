@@ -29,6 +29,7 @@ import {
   type ProviderId,
   type SceneQuality,
 } from "@/lib/domain/schemas";
+import { EXPLANATION_LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/domain/languages";
 import { cn } from "@/lib/utils/cn";
 import { withArticle } from "@/lib/utils/format";
 import { confirmAction } from "@/stores/confirmStore";
@@ -116,12 +117,14 @@ export function SettingsDrawer() {
   const hasStoredKey = useSettingsStore((s) => Boolean(s.storedKeys[s.activeProvider]));
   const redactPII = useSettingsStore((s) => s.redactPII);
   const sceneQuality = useSettingsStore((s) => s.sceneQuality);
+  const explanationLanguage = useSettingsStore((s) => s.explanationLanguage);
   const {
     setActiveProvider,
     updateProviderConfig,
     resetProviderConfig,
     setRedactPII,
     setSceneQuality,
+    setExplanationLanguage,
     storeKey,
     forgetKey,
     clearAllKeys,
@@ -368,6 +371,33 @@ export function SettingsDrawer() {
             Keys are encrypted with AES-GCM using a non-extractable key generated on this device and
             kept in IndexedDB. They are never sent to LabLens, only to the provider you call.
           </p>
+        </section>
+
+        <section aria-labelledby="explanation-settings" className="space-y-3">
+          <h3 id="explanation-settings" className="text-sm font-semibold text-fg">
+            Explanations
+          </h3>
+          <div className="space-y-1.5">
+            <label htmlFor="explanation-language" className="block text-sm font-medium text-fg">
+              Explanation language
+            </label>
+            <select
+              id="explanation-language"
+              value={explanationLanguage}
+              onChange={(e) => setExplanationLanguage(e.target.value as LanguageCode)}
+              className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg"
+            >
+              {LANGUAGE_CODES.map((code) => (
+                <option key={code} value={code}>
+                  {EXPLANATION_LANGUAGES[code]}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-fg-muted">
+              AI explanations, the overview and doctor questions are written in this language.
+              Offline-library explanations stay in English. The app itself is in English.
+            </p>
+          </div>
         </section>
 
         <section aria-labelledby="display-settings" className="space-y-3">
