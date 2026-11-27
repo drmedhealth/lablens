@@ -1,4 +1,5 @@
-// Generates src/app/favicon.ico from src/app/icon.svg, locally (no network).
+// Generates src/app/favicon.ico and public/icon-{192,512}.png from src/app/icon.svg,
+// locally (no network).
 // Usage: node scripts/generate-favicon.mjs
 // The ICO holds 16, 32 and 48 px PNG images (PNG-in-ICO is supported by all current browsers).
 import { readFileSync, writeFileSync } from "node:fs";
@@ -37,4 +38,10 @@ const entries = images.map((data, i) => {
 
 const ico = Buffer.concat([header, ...entries, ...images]);
 writeFileSync(resolve(root, "src/app/favicon.ico"), ico);
+
+// PWA install icons.
+for (const size of [192, 512]) {
+  const png = await sharp(svg, { density: 1200 }).resize(size, size).png().toBuffer();
+  writeFileSync(resolve(root, `public/icon-${size}.png`), png);
+}
 console.log(`Wrote src/app/favicon.ico (${ico.length} bytes, sizes ${sizes.join(", ")})`);

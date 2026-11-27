@@ -74,6 +74,10 @@ services:
         name: Cross-Origin-Opener-Policy
         value: same-origin
       # Caching -----------------------------------------------------------------
+      # The service worker must always be revalidated so new versions roll out.
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
       - path: /_next/static/*
         name: Cache-Control
         value: public, max-age=31536000, immutable

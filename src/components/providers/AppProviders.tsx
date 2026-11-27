@@ -6,6 +6,8 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "sonner";
 
 import { ConfirmHost } from "@/components/ui/ConfirmHost";
+
+import { ServiceWorkerRegistrar } from "./ServiceWorkerRegistrar";
 import { useReportStore } from "@/stores/reportStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 
@@ -39,6 +41,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <ClientBootstrap />
         {children}
         <ConfirmHost />
+        <ServiceWorkerRegistrar />
         <ThemedToaster />
       </MotionConfig>
     </ThemeProvider>

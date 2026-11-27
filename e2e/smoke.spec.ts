@@ -144,3 +144,15 @@ test("the getting-started guide can be dismissed and stays dismissed", async ({ 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByTestId("getting-started")).toBeHidden();
 });
+
+test("registers the offline service worker with a per-build version", async ({ page, request }) => {
+  await page.goto("/");
+  const scope = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    return registration.scope;
+  });
+  expect(scope).toMatch(/\/$/);
+  const sw = await (await request.get("/sw.js")).text();
+  expect(sw).toMatch(/const VERSION = "\d{4}-\d{2}-\d{2}-[0-9a-f]{12}"/);
+  expect(sw).not.toContain("api.anthropic.com");
+});
