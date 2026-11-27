@@ -64,7 +64,7 @@ function List({
 export function InsightsPanel({ report }: { report: LabReport }) {
   const job = useReportStore((s) => s.insightsJob);
   const generate = useReportStore((s) => s.generateAIInsights);
-  const cancel = useReportStore((s) => s.cancel);
+  const cancel = useReportStore((s) => s.cancelInsights);
   const ready = useSettingsStore(selectIsProviderReady);
   const openSettings = useUiStore((s) => s.openSettings);
 

@@ -1,0 +1,117 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { buildDemoReports } from "@/lib/domain/demo";
+
+/** A promise that never settles on its own and rejects with AbortError when aborted. */
+function untilAborted(signal?: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    signal?.addEventListener("abort", () =>
+      reject(new DOMException("The operation was aborted.", "AbortError")),
+    );
+  });
+}
+
+const signals = vi.hoisted(() => ({
+  extract: null as AbortSignal | null,
+  insights: null as AbortSignal | null,
+}));
+
+vi.mock("@/lib/crypto/keyStore", () => ({
+  loadApiKey: vi.fn(async () => "test-key"),
+  saveApiKey: vi.fn(),
+  removeApiKey: vi.fn(),
+  clearAllApiKeys: vi.fn(),
+  listStoredProviders: vi.fn(() => []),
+  isSecureStorageAvailable: vi.fn(() => true),
+}));
+
+vi.mock("@/lib/ai", () => ({
+  createProvider: vi.fn(async () => ({
+    id: "anthropic",
+    model: "m",
+    capabilities: { pdf: true, images: true },
+  })),
+}));
+
+vi.mock("@/features/analysis/lib/prepare", () => ({
+  prepareUpload: vi.fn(async (files: File[]) => ({
+    fileName: files[0]?.name ?? "x",
+    content: { kind: "text", text: "report" },
+    redactedCount: 0,
+    notices: [],
+    fingerprint: "fp",
+  })),
+}));
+
+vi.mock("@/features/analysis/lib/pipeline", () => ({
+  extractReport: vi.fn((_p: unknown, _u: unknown, signal?: AbortSignal) => {
+    signals.extract = signal ?? null;
+    return untilAborted(signal);
+  }),
+  generateInsights: vi.fn((_p: unknown, _m: unknown, signal?: AbortSignal) => {
+    signals.insights = signal ?? null;
+    return untilAborted(signal);
+  }),
+}));
+
+const { useReportStore } = await import("./reportStore");
+
+const file = () => new File(["%PDF-1.4"], "report.pdf", { type: "application/pdf" });
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+beforeEach(() => {
+  signals.extract = null;
+  signals.insights = null;
+  useReportStore.setState({
+    mode: "demo",
+    demoReports: buildDemoReports(),
+    activeId: buildDemoReports()[0]!.id,
+  });
+  useReportStore.getState().cancelAnalysis();
+  useReportStore.getState().cancelInsights();
+});
+
+describe("reportStore cancellation", () => {
+  it("cancelling an upload leaves a running explanation job alone", async () => {
+    const store = useReportStore.getState();
+    void store.generateAIInsights();
+    void store.analyzeFile(file());
+    await flush();
+    await flush();
+    expect(signals.insights).not.toBeNull();
+    expect(signals.extract).not.toBeNull();
+
+    useReportStore.getState().cancelAnalysis();
+    await flush();
+    expect(signals.extract?.aborted).toBe(true);
+    expect(signals.insights?.aborted).toBe(false);
+    expect(useReportStore.getState().insightsJob.status).toBe("running");
+    expect(useReportStore.getState().analysis.phase).toBe("idle");
+  });
+
+  it("cancelling explanations leaves a running upload alone", async () => {
+    const store = useReportStore.getState();
+    void store.analyzeFile(file());
+    void store.generateAIInsights();
+    await flush();
+    await flush();
+
+    useReportStore.getState().cancelInsights();
+    await flush();
+    expect(signals.insights?.aborted).toBe(true);
+    expect(signals.extract?.aborted).toBe(false);
+    expect(useReportStore.getState().analysis.phase).toBe("extracting");
+    expect(useReportStore.getState().insightsJob.status).toBe("idle");
+  });
+
+  it("a new upload does not abort explanations", async () => {
+    const store = useReportStore.getState();
+    void store.generateAIInsights();
+    void store.analyzeFile(file());
+    await flush();
+    const firstInsights = signals.insights;
+    void useReportStore.getState().analyzeFile(file());
+    await flush();
+    expect(firstInsights?.aborted).toBe(false);
+  });
+});

@@ -47,7 +47,10 @@ export interface ReportState {
   selectReport: (id: string) => void;
   analyzeFile: (file: File) => Promise<LabReport | null>;
   generateAIInsights: () => Promise<void>;
-  cancel: () => void;
+  /** Cancels only the upload analysis; a running explanation job is untouched. */
+  cancelAnalysis: () => void;
+  /** Cancels only the explanation job; a running upload analysis is untouched. */
+  cancelInsights: () => void;
   resetAnalysis: () => void;
   deleteReport: (id: string) => Promise<void>;
   clearMyReports: () => Promise<void>;
@@ -123,7 +126,7 @@ export const useReportStore = create<ReportState>()((set, get) => ({
   selectReport: (id) => set({ activeId: id }),
 
   analyzeFile: async (file) => {
-    get().cancel();
+    get().cancelAnalysis();
     const controller = new AbortController();
     analysisController = controller;
     const { signal } = controller;
@@ -230,15 +233,16 @@ export const useReportStore = create<ReportState>()((set, get) => ({
     }
   },
 
-  cancel: () => {
+  cancelAnalysis: () => {
     analysisController?.abort();
-    insightsController?.abort();
     analysisController = null;
+    set((s) => ({ analysis: s.analysis.phase === "error" ? s.analysis : IDLE_ANALYSIS }));
+  },
+
+  cancelInsights: () => {
+    insightsController?.abort();
     insightsController = null;
-    set((s) => ({
-      analysis: s.analysis.phase === "error" ? s.analysis : IDLE_ANALYSIS,
-      insightsJob: IDLE_INSIGHTS,
-    }));
+    set({ insightsJob: IDLE_INSIGHTS });
   },
 
   resetAnalysis: () => set({ analysis: IDLE_ANALYSIS }),

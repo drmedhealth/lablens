@@ -93,7 +93,7 @@ export function UploadPanel() {
 
   const analysis = useReportStore((s) => s.analysis);
   const analyzeFile = useReportStore((s) => s.analyzeFile);
-  const cancel = useReportStore((s) => s.cancel);
+  const cancel = useReportStore((s) => s.cancelAnalysis);
   const resetAnalysis = useReportStore((s) => s.resetAnalysis);
   const ready = useSettingsStore(selectIsProviderReady);
   const keysLoaded = useSettingsStore((s) => s.keysLoaded);
