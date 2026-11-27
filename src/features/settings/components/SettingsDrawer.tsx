@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/Button";
@@ -37,6 +37,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
 
 import { DataSection } from "./DataSection";
+import { ModelPicker } from "./ModelPicker";
 import { ProfileSection } from "./ProfileSection";
 
 const TEST_TIMEOUT_MS = 20_000;
@@ -137,7 +138,6 @@ export function SettingsDrawer() {
   const [saving, setSaving] = useState(false);
   const [test, setTest] = useState<TestState>({ status: "idle" });
   const testController = useRef<AbortController | null>(null);
-  const modelListId = useId();
 
   useEffect(() => () => testController.current?.abort(), []);
 
@@ -294,19 +294,7 @@ export function SettingsDrawer() {
             </div>
           ) : null}
 
-          <TextField
-            label="Model"
-            value={config.model}
-            list={modelListId}
-            onChange={(e) => updateProviderConfig(activeProvider, { model: e.target.value })}
-            hint={`Default: ${meta.defaultModel}. Use a vision-capable model.`}
-            error={config.model.trim() ? null : "Model name is required"}
-          />
-          <datalist id={modelListId}>
-            {meta.modelHints.map((m) => (
-              <option key={m} value={m} />
-            ))}
-          </datalist>
+          <ModelPicker key={activeProvider} id={activeProvider} />
 
           {activeProvider === "ollama" ? (
             <TextField

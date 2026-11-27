@@ -83,9 +83,10 @@ provider directly.
 | OpenRouter              | `anthropic/claude-opus-5.5` | Native            | One key, many models; pick a vision-capable one                           |
 | Ollama (local)          | `llama3.2-vision`           | Converted locally | Fully offline; configurable base URL                                      |
 
-Model names are editable, and the defaults are only suggestions. Use **Test connection** to
-verify a key and model, **Remove saved key** for one provider, or **Clear all keys** to wipe
-everything.
+Pick a model from the **Model** dropdown (for example Claude Sonnet or Haiku for lower cost, or
+`gpt-5.4-mini`, `gemini-3.5-flash-lite`), or choose **Custom model…** to enter any vision-capable
+model id your provider offers. Use **Test connection** to verify a key and model, **Remove saved
+key** for one provider, or **Clear all keys** to wipe everything.
 
 ### How keys are stored
 
