@@ -14,12 +14,12 @@ import { UploadPanel } from "@/features/analysis/components/UploadPanel";
 import { ExportPanel } from "@/features/export/components/ExportPanel";
 import { InsightsPanel } from "@/features/insights/components/InsightsPanel";
 import { CriticalCallout } from "@/features/report/components/CriticalCallout";
+import { DateEstimateWarning, ReportDateHeading } from "@/features/report/components/ReportDate";
 import { ResultsTable } from "@/features/report/components/ResultsTable";
 import { SummaryStats } from "@/features/report/components/SummaryStats";
 import { TrendsPanel } from "@/features/trends/components/TrendsPanel";
 import type { LabReport } from "@/lib/domain/schemas";
 import { isOutOfRange } from "@/lib/domain/status";
-import { formatDate } from "@/lib/utils/format";
 import { selectActiveReport, selectVisibleReports, useReportStore } from "@/stores/reportStore";
 import { useUiStore, type WorkspaceTab } from "@/stores/uiStore";
 
@@ -107,17 +107,19 @@ export function Workspace() {
                   <p className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
                     {report.source === "demo" ? "Sample report" : "Your report"}
                   </p>
-                  <h3 className="text-xl font-semibold text-fg">{formatDate(report.date)}</h3>
+                  <ReportDateHeading report={report} />
                 </div>
                 {report.labName ? <p className="text-sm text-fg-muted">{report.labName}</p> : null}
               </header>
+              <DateEstimateWarning report={report} />
               <CriticalCallout report={report} />
               <SummaryStats report={report} />
               <Disclaimer compact />
               {report.source === "upload" ? (
                 <p role="note" className="text-xs text-fg-muted">
                   These values were read from your file by AI and can contain mistakes. Check every
-                  result, unit and range against your original report before relying on it.
+                  result, unit and range against your original report, and use the pencil button to
+                  correct anything that was misread.
                 </p>
               ) : null}
               <Tabs

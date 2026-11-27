@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { buildDemoReports } from "./demo";
-import { coerceReportDate, normaliseExtraction } from "./normalize";
+import {
+  coerceReportDate,
+  normaliseExtraction,
+  parseReportDate,
+  resolveReportDate,
+} from "./normalize";
 import { LabReportSchema, type Extraction } from "./schemas";
 
 const extraction: Extraction = {
@@ -90,5 +95,42 @@ describe("buildDemoReports", () => {
       expect(report.insights?.source).toBe("reference");
     }
     expect(buildDemoReports()[0]?.id).toBe(reports[0]?.id);
+  });
+});
+
+describe("resolveReportDate", () => {
+  const today = new Date(2026, 5, 9);
+
+  it("marks printed, unambiguous dates as from the report", () => {
+    expect(resolveReportDate("2024-03-05", today)).toEqual({
+      date: "2024-03-05",
+      source: "report",
+    });
+    expect(resolveReportDate("25/03/2024", today)).toEqual({
+      date: "2024-03-25",
+      source: "report",
+    });
+    expect(resolveReportDate("03/25/2024", today)).toEqual({
+      date: "2024-03-25",
+      source: "report",
+    });
+  });
+
+  it("flags missing or ambiguous dates as estimated (today)", () => {
+    expect(resolveReportDate(null, today)).toEqual({ date: "2026-06-09", source: "estimated" });
+    expect(resolveReportDate("03/05/2024", today)).toEqual({
+      date: "2026-06-09",
+      source: "estimated",
+    });
+    expect(resolveReportDate("2024-02-30", today).source).toBe("estimated");
+    expect(parseReportDate("not a date")).toBeNull();
+  });
+
+  it("records the date source on normalised reports", () => {
+    const report = normaliseExtraction(
+      { ...extraction, reportDate: null },
+      { source: "upload", fileName: null, now: today },
+    );
+    expect(report).toMatchObject({ date: "2026-06-09", dateSource: "estimated" });
   });
 });

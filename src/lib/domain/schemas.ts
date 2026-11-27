@@ -121,6 +121,8 @@ export const LabMarkerSchema = ExtractedMarkerSchema.extend({
   organ: OrganSystemSchema,
   status: MarkerStatusSchema,
   severity: SeveritySchema,
+  /** True once the user corrected this value, unit, range or flag by hand. */
+  userEdited: z.boolean().default(false),
 });
 export type LabMarker = z.infer<typeof LabMarkerSchema>;
 
@@ -137,12 +139,23 @@ export type ReportInsights = z.infer<typeof ReportInsightsSchema>;
 
 export const REPORT_SOURCES = ["upload", "demo"] as const;
 
+/**
+ * Where the report date came from:
+ * - "report": printed on the report and parsed unambiguously
+ * - "estimated": missing or ambiguous, so the analysis day was used; the user should confirm it
+ * - "user": set or confirmed by the user
+ */
+export const DATE_SOURCES = ["report", "estimated", "user"] as const;
+export const DateSourceSchema = z.enum(DATE_SOURCES);
+export type DateSource = z.infer<typeof DateSourceSchema>;
+
 export const IsoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 
 export const LabReportSchema = z.object({
   id: z.string(),
   /** Collection date (YYYY-MM-DD). Reports are keyed and sorted by this. */
   date: IsoDateSchema,
+  dateSource: DateSourceSchema.default("report"),
   createdAt: z.string(),
   labName: z.string().nullable(),
   fileName: z.string().nullable(),

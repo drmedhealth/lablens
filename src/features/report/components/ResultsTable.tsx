@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { Pencil, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
@@ -19,6 +19,8 @@ import {
 import { formatMarkerValue } from "@/lib/domain/summary";
 import { cn } from "@/lib/utils/cn";
 import { useUiStore } from "@/stores/uiStore";
+
+import { EditMarkerDialog } from "./EditMarkerDialog";
 
 type View = "all" | "flagged";
 
@@ -53,6 +55,9 @@ function RangeBar({ marker }: { marker: LabMarker }) {
 export function ResultsTable({ report }: { report: LabReport }) {
   const [view, setView] = useState<View>("all");
   const [query, setQuery] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editable = report.source === "upload";
+  const editing = report.markers.find((m) => m.id === editingId) ?? null;
   const organFilter = useUiStore((s) => s.organFilter);
   const setOrganFilter = useUiStore((s) => s.setOrganFilter);
 
@@ -139,6 +144,11 @@ export function ResultsTable({ report }: { report: LabReport }) {
                 <th scope="col" className="px-4 py-3 font-semibold">
                   Status
                 </th>
+                {editable ? (
+                  <th scope="col" className="px-2 py-3">
+                    <span className="sr-only">Correct</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-surface">
@@ -155,6 +165,7 @@ export function ResultsTable({ report }: { report: LabReport }) {
                     <span className="block text-xs font-normal text-fg-subtle">
                       {m.displayName !== m.name ? `${m.name} · ` : ""}
                       {ORGAN_LABELS[m.organ]}
+                      {m.userEdited ? " · Edited by you" : ""}
                     </span>
                   </th>
                   <td className="px-4 py-3 text-fg tabular-nums">{formatMarkerValue(m)}</td>
@@ -168,12 +179,26 @@ export function ResultsTable({ report }: { report: LabReport }) {
                   <td className="px-4 py-3">
                     <StatusBadge status={m.status} severity={m.severity} />
                   </td>
+                  {editable ? (
+                    <td className="px-2 py-3 text-right">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-8"
+                        aria-label={`Correct ${m.displayName}`}
+                        onClick={() => setEditingId(m.id)}
+                      >
+                        <Pencil aria-hidden className="size-4" />
+                      </Button>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      <EditMarkerDialog reportId={report.id} marker={editing} onClose={() => setEditingId(null)} />
     </div>
   );
 }

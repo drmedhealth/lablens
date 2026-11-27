@@ -115,3 +115,37 @@ describe("reportStore cancellation", () => {
     expect(firstInsights?.aborted).toBe(false);
   });
 });
+
+describe("reportStore corrections", () => {
+  it("persists a corrected marker and a confirmed date", async () => {
+    const { listReports, saveReport } = await import("@/lib/db/reports");
+    const demo = buildDemoReports()[0]!;
+    const upload = {
+      ...demo,
+      id: "u1",
+      source: "upload" as const,
+      dateSource: "estimated" as const,
+    };
+    await saveReport(upload);
+    useReportStore.setState({ myReports: [upload], mode: "mine", activeId: "u1" });
+
+    const alt = upload.markers.find((m) => m.key === "alt")!;
+    await useReportStore.getState().updateMarker("u1", alt.id, {
+      valueText: "20",
+      unit: "U/L",
+      referenceLow: 7,
+      referenceHigh: 56,
+      flag: null,
+    });
+    await useReportStore.getState().setReportDate("u1", "2025-01-02");
+
+    const saved = (await listReports()).find((r) => r.id === "u1")!;
+    expect(saved).toMatchObject({ date: "2025-01-02", dateSource: "user" });
+    expect(saved.markers.find((m) => m.id === alt.id)).toMatchObject({
+      value: 20,
+      status: "normal",
+      userEdited: true,
+    });
+    await expect(useReportStore.getState().setReportDate("u1", "2025-02-30")).rejects.toThrow();
+  });
+});

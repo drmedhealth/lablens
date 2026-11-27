@@ -180,7 +180,8 @@
   }
 
   /* Native <dialog> drawer. */
-  dialog.drawer::backdrop {
+  dialog.drawer::backdrop,
+  dialog.modal::backdrop {
     background-color: rgb(3 7 18 / 0.55);
     backdrop-filter: blur(2px);
   }

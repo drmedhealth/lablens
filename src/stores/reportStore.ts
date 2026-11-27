@@ -9,7 +9,9 @@ import type { LLMProvider } from "@/lib/ai/types";
 import { loadApiKey } from "@/lib/crypto/keyStore";
 import * as reportDb from "@/lib/db/reports";
 import { buildDemoReports } from "@/lib/domain/demo";
+import { applyMarkerEdit, type MarkerEdit } from "@/lib/domain/edit";
 import { buildReferenceInsights } from "@/lib/domain/insights";
+import { isRealIsoDate } from "@/lib/domain/normalize";
 import type { LabReport } from "@/lib/domain/schemas";
 
 import { useSettingsStore } from "./settingsStore";
@@ -52,6 +54,10 @@ export interface ReportState {
   /** Cancels only the explanation job; a running upload analysis is untouched. */
   cancelInsights: () => void;
   resetAnalysis: () => void;
+  /** Sets (or confirms) a report's collection date; marks it as user-provided. */
+  setReportDate: (id: string, date: string) => Promise<void>;
+  /** Corrects one marker by hand; status is recomputed and the change persisted. */
+  updateMarker: (reportId: string, markerId: string, edit: MarkerEdit) => Promise<void>;
   deleteReport: (id: string) => Promise<void>;
   clearMyReports: () => Promise<void>;
 }
@@ -88,6 +94,15 @@ async function resolveActiveProvider(): Promise<LLMProvider> {
 }
 
 const demoReports = buildDemoReports();
+
+const byNewest = (a: LabReport, b: LabReport) =>
+  b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt);
+
+/** Rebuilds offline explanations after an edit; AI explanations are kept as generated. */
+function refreshReferenceInsights(report: LabReport): LabReport {
+  if (report.insights && report.insights.source !== "reference") return report;
+  return { ...report, insights: buildReferenceInsights(report.markers) };
+}
 
 export const useReportStore = create<ReportState>()((set, get) => ({
   mode: "demo",
@@ -247,6 +262,20 @@ export const useReportStore = create<ReportState>()((set, get) => ({
 
   resetAnalysis: () => set({ analysis: IDLE_ANALYSIS }),
 
+  setReportDate: async (id, date) => {
+    if (!isRealIsoDate(date)) throw new Error("Enter a valid date.");
+    await replaceReport(id, (report) => ({ ...report, date, dateSource: "user" }));
+  },
+
+  updateMarker: async (reportId, markerId, edit) => {
+    await replaceReport(reportId, (report) =>
+      refreshReferenceInsights({
+        ...report,
+        markers: report.markers.map((m) => (m.id === markerId ? applyMarkerEdit(m, edit) : m)),
+      }),
+    );
+  },
+
   deleteReport: async (id) => {
     await reportDb.deleteReport(id);
     const myReports = get().myReports.filter((r) => r.id !== id);
@@ -263,6 +292,20 @@ export const useReportStore = create<ReportState>()((set, get) => ({
     if (get().mode === "mine") get().setMode("demo");
   },
 }));
+
+/** Applies `change` to a report, persists uploads, and keeps lists sorted by date. */
+async function replaceReport(id: string, change: (report: LabReport) => LabReport): Promise<void> {
+  const state = useReportStore.getState();
+  const current = [...state.myReports, ...state.demoReports].find((r) => r.id === id);
+  if (!current) return;
+  const updated = change(current);
+  if (updated.source === "upload") await reportDb.saveReport(updated);
+  const swap = (list: LabReport[]) => list.map((r) => (r.id === id ? updated : r)).sort(byNewest);
+  useReportStore.setState((s) => ({
+    myReports: updated.source === "upload" ? swap(s.myReports) : s.myReports,
+    demoReports: updated.source === "demo" ? swap(s.demoReports) : s.demoReports,
+  }));
+}
 
 export function selectVisibleReports(state: ReportState): LabReport[] {
   return state.mode === "demo" ? state.demoReports : state.myReports;
