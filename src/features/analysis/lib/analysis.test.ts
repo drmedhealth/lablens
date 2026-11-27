@@ -1,0 +1,168 @@
+import { describe, expect, it } from "vitest";
+
+import type { LLMProvider } from "@/lib/ai/types";
+import { buildDemoReports } from "@/lib/domain/demo";
+import { abnormalMarkers } from "@/lib/domain/insights";
+
+import { fitWithin, validateFile } from "./files";
+import { extractReport, generateInsights, mergeMarkerInsights } from "./pipeline";
+import { MIN_TEXT_LAYER_CHARS, planPdfStrategy } from "./prepare";
+import { buildExtractionMessages, buildInsightsMessages } from "./prompts";
+
+const markers = buildDemoReports()[0]!.markers;
+
+describe("validateFile", () => {
+  it("accepts PDFs and common images, inferring type from the extension", () => {
+    expect(validateFile({ name: "r.pdf", type: "application/pdf", size: 10 })).toEqual({
+      ok: true,
+      kind: "pdf",
+    });
+    expect(validateFile({ name: "photo.JPG", type: "", size: 10 })).toEqual({
+      ok: true,
+      kind: "image",
+    });
+  });
+
+  it("rejects empty, oversized, HEIC and unknown files with clear messages", () => {
+    expect(validateFile({ name: "a.pdf", type: "application/pdf", size: 0 }).ok).toBe(false);
+    expect(
+      validateFile({ name: "a.pdf", type: "application/pdf", size: 25 * 1024 * 1024 }).ok,
+    ).toBe(false);
+    const heic = validateFile({ name: "a.heic", type: "image/heic", size: 10 });
+    expect(heic.ok === false && heic.error).toMatch(/HEIC/);
+    expect(validateFile({ name: "a.docx", type: "application/msword", size: 10 }).ok).toBe(false);
+  });
+});
+
+describe("fitWithin", () => {
+  it("scales down large images and keeps small ones", () => {
+    expect(fitWithin(4000, 3000, 2000)).toEqual({ width: 2000, height: 1500 });
+    expect(fitWithin(800, 600, 2000)).toEqual({ width: 800, height: 600 });
+  });
+});
+
+describe("planPdfStrategy", () => {
+  const readable = MIN_TEXT_LAYER_CHARS;
+  it("sends only redacted text when redaction is on and text is readable", () => {
+    expect(planPdfStrategy({ redact: true, providerSupportsPdf: true, textLength: readable })).toBe(
+      "text",
+    );
+  });
+  it("sends the PDF when redaction is off and the provider reads PDFs", () => {
+    expect(
+      planPdfStrategy({ redact: false, providerSupportsPdf: true, textLength: readable }),
+    ).toBe("pdf");
+  });
+  it("falls back to the PDF for scans when the provider supports it", () => {
+    expect(planPdfStrategy({ redact: true, providerSupportsPdf: true, textLength: 0 })).toBe("pdf");
+  });
+  it("uses text, then rendered images, for providers without PDF support", () => {
+    expect(
+      planPdfStrategy({ redact: false, providerSupportsPdf: false, textLength: readable }),
+    ).toBe("text");
+    expect(planPdfStrategy({ redact: false, providerSupportsPdf: false, textLength: 10 })).toBe(
+      "images",
+    );
+  });
+});
+
+describe("prompts", () => {
+  it("wraps text input and passes attachments through", () => {
+    expect(buildExtractionMessages({ kind: "text", text: "ALT 68" })[0]?.text).toContain(
+      "<report>\nALT 68\n</report>",
+    );
+    const attachments = [
+      { kind: "pdf" as const, mediaType: "application/pdf" as const, data: "x", name: "r.pdf" },
+    ];
+    expect(buildExtractionMessages({ kind: "attachments", attachments })[0]?.attachments).toBe(
+      attachments,
+    );
+  });
+
+  it("sends only structured marker data for explanations", () => {
+    const text = buildInsightsMessages(markers)[0]?.text ?? "";
+    expect(text).toContain("ALT: 68 U/L (reference 7 – 56) -> high");
+    expect(text).not.toContain("sample-report");
+  });
+});
+
+function fakeProvider(json: unknown, stream: string[] = []): LLMProvider {
+  return {
+    id: "anthropic",
+    model: "claude-opus-5-5",
+    capabilities: { pdf: true, images: true },
+    generateJSON: async <T>() => json as T,
+    streamText: async function* () {
+      yield* stream;
+    },
+    testConnection: async () => {},
+  };
+}
+
+describe("pipeline", () => {
+  it("normalises extracted markers into a report", async () => {
+    const provider = fakeProvider({
+      reportDate: "2026-01-05",
+      labName: "Lab",
+      markers: [
+        {
+          name: "LDL Cholesterol",
+          value: 162,
+          valueText: "162",
+          unit: "mg/dL",
+          referenceLow: null,
+          referenceHigh: 100,
+          referenceText: "<100",
+          flag: "high",
+          panel: "Lipids",
+        },
+      ],
+    });
+    const report = await extractReport(provider, {
+      fileName: "x.pdf",
+      content: { kind: "text", text: "..." },
+      redactedCount: 0,
+      notices: [],
+    });
+    expect(report).toMatchObject({ date: "2026-01-05", source: "upload", fileName: "x.pdf" });
+    expect(report.markers[0]).toMatchObject({ key: "ldl", organ: "heart", status: "high" });
+  });
+
+  it("fails clearly when no markers are found", async () => {
+    const provider = fakeProvider({ reportDate: null, labName: null, markers: [] });
+    await expect(
+      extractReport(provider, {
+        fileName: "x",
+        content: { kind: "text", text: "" },
+        redactedCount: 0,
+        notices: [],
+      }),
+    ).rejects.toMatchObject({ kind: "invalid_response" });
+  });
+
+  it("merges AI explanations and falls back to the reference library for gaps", () => {
+    const abnormal = abnormalMarkers(markers);
+    const merged = mergeMarkerInsights(abnormal, [
+      { name: "alt", whatItMeasures: "AI text", commonCauses: ["a"], lifestyleFactors: ["b"] },
+    ]);
+    expect(merged).toHaveLength(abnormal.length);
+    expect(merged.find((m) => m.name === "ALT")?.whatItMeasures).toBe("AI text");
+    expect(merged.find((m) => m.name === "LDL cholesterol")?.whatItMeasures).toMatch(/LDL carries/);
+  });
+
+  it("streams the overview and records provider metadata", async () => {
+    const drafts: string[] = [];
+    const provider = fakeProvider({ markers: [], doctorQuestions: ["Q1?"] }, ["Your ", "results"]);
+    const insights = await generateInsights(provider, markers, undefined, {
+      onOverviewDelta: (text) => drafts.push(text),
+    });
+    expect(drafts).toEqual(["Your ", "Your results"]);
+    expect(insights).toMatchObject({
+      overview: "Your results",
+      doctorQuestions: ["Q1?"],
+      source: "ai",
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+    });
+  });
+});

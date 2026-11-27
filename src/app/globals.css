@@ -1,0 +1,226 @@
+@import "tailwindcss";
+
+/* Class-based dark mode (driven by next-themes). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Every colour is a flat, solid value defined per theme.
+ * Text/background pairs are chosen for WCAG AA contrast in both themes.
+ */
+:root {
+  color-scheme: light;
+  --bg: #f4f6fb;
+  --bg-elevated: #ffffff;
+  --surface: #ffffff;
+  --surface-muted: #eef1f7;
+  --glass: rgb(255 255 255 / 0.74);
+  --glass-strong: rgb(255 255 255 / 0.92);
+  --border: rgb(15 23 42 / 0.12);
+  --border-strong: rgb(15 23 42 / 0.24);
+  --fg: #0b1220;
+  --fg-muted: #46536a;
+  --fg-subtle: #56637a;
+
+  --accent: #0b7285;
+  --accent-hover: #095c6b;
+  --accent-fg: #ffffff;
+  --accent-soft: rgb(11 114 133 / 0.1);
+  --violet: #6741d9;
+  --violet-hover: #5530c4;
+  --violet-fg: #ffffff;
+  --violet-soft: rgb(103 65 217 / 0.1);
+  --focus: #6741d9;
+
+  --status-normal: #0d7351;
+  --status-normal-soft: rgb(13 115 81 / 0.1);
+  --status-low: #1c5fc7;
+  --status-low-soft: rgb(28 95 199 / 0.1);
+  --status-high: #9a4c08;
+  --status-high-soft: rgb(154 76 8 / 0.1);
+  --status-severe: #b42318;
+  --status-severe-soft: rgb(180 35 24 / 0.1);
+  --status-unknown: #56637a;
+  --status-unknown-soft: rgb(86 99 122 / 0.12);
+
+  --chart-band: rgb(13 115 81 / 0.1);
+  --chart-grid: rgb(15 23 42 / 0.1);
+  --chart-line: #0b7285;
+
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px rgb(15 23 42 / 0.06);
+  --radius: 1rem;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #070b14;
+  --bg-elevated: #0c1322;
+  --surface: #0f1729;
+  --surface-muted: #16213a;
+  --glass: rgb(15 23 41 / 0.64);
+  --glass-strong: rgb(15 23 41 / 0.9);
+  --border: rgb(148 163 184 / 0.16);
+  --border-strong: rgb(148 163 184 / 0.32);
+  --fg: #e8eef8;
+  --fg-muted: #a9b5c9;
+  --fg-subtle: #95a2b8;
+
+  --accent: #2dd4cf;
+  --accent-hover: #5eead4;
+  --accent-fg: #04201f;
+  --accent-soft: rgb(45 212 207 / 0.12);
+  --violet: #a78bfa;
+  --violet-hover: #c4b5fd;
+  --violet-fg: #160b3a;
+  --violet-soft: rgb(167 139 250 / 0.14);
+  --focus: #a78bfa;
+
+  --status-normal: #34d399;
+  --status-normal-soft: rgb(52 211 153 / 0.12);
+  --status-low: #7cb5ff;
+  --status-low-soft: rgb(124 181 255 / 0.13);
+  --status-high: #fbbf24;
+  --status-high-soft: rgb(251 191 36 / 0.13);
+  --status-severe: #ff8a80;
+  --status-severe-soft: rgb(255 138 128 / 0.14);
+  --status-unknown: #a9b5c9;
+  --status-unknown-soft: rgb(169 181 201 / 0.14);
+
+  --chart-band: rgb(52 211 153 / 0.12);
+  --chart-grid: rgb(148 163 184 / 0.14);
+  --chart-line: #2dd4cf;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.35);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-violet: var(--violet);
+  --color-violet-hover: var(--violet-hover);
+  --color-violet-fg: var(--violet-fg);
+  --color-violet-soft: var(--violet-soft);
+  --color-focus: var(--focus);
+  --color-normal: var(--status-normal);
+  --color-normal-soft: var(--status-normal-soft);
+  --color-low: var(--status-low);
+  --color-low-soft: var(--status-low-soft);
+  --color-high: var(--status-high);
+  --color-high-soft: var(--status-high-soft);
+  --color-severe: var(--status-severe);
+  --color-severe-soft: var(--status-severe-soft);
+  --color-unknown: var(--status-unknown);
+  --color-unknown-soft: var(--status-unknown-soft);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --shadow-card: var(--shadow);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--violet-soft);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Frosted card: a solid translucent fill plus blur. */
+  .glass {
+    background-color: var(--glass);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+  }
+
+  .skeleton {
+    background-color: var(--surface-muted);
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+
+  /* Native <dialog> drawer. */
+  dialog.drawer::backdrop {
+    background-color: rgb(3 7 18 / 0.55);
+    backdrop-filter: blur(2px);
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.typing-caret::after {
+  content: "";
+  display: inline-block;
+  width: 0.5ch;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background-color: var(--accent);
+  animation: caret-blink 1s step-end infinite;
+}
+
+/* Print: the app is hidden and only #print-root (the summary) is rendered. */
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

@@ -1,0 +1,184 @@
+import Anthropic from "@anthropic-ai/sdk";
+
+import { defineProvider } from "../base";
+import { ProviderError, hintFor, missingKeyError, type ProviderErrorKind } from "../errors";
+import type { ChatMessage, LLMProvider, ProviderRuntimeConfig } from "../types";
+
+type BetaMessageParam = Anthropic.Beta.BetaMessageParam;
+type BetaContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
+type BetaMessage = Anthropic.Beta.BetaMessage;
+
+/** The subset of the SDK client the adapter uses (injectable for tests). */
+export type AnthropicClient = Pick<Anthropic, "beta" | "models">;
+
+const MAX_TOKENS = 16_000;
+/** Server-side refusal fallback (see Claude API docs: "Refusal Fallbacks"). */
+const BETAS: Anthropic.Beta.AnthropicBeta[] = ["server-side-fallback-2026-07-01"];
+const EFFORT = "medium" as const;
+
+export function createAnthropicClient(apiKey: string): AnthropicClient {
+  return new Anthropic({
+    apiKey,
+    // Keys never touch a LabLens server: the browser calls Anthropic directly (BYOK).
+    dangerouslyAllowBrowser: true,
+    // Retries are handled uniformly by LabLens (`withRetry`).
+    maxRetries: 0,
+  });
+}
+
+export function toAnthropicMessages(messages: readonly ChatMessage[]): BetaMessageParam[] {
+  return messages.map((message) => {
+    const content: BetaContentBlockParam[] = [];
+    for (const attachment of message.attachments ?? []) {
+      if (attachment.kind === "pdf") {
+        content.push({
+          type: "document",
+          source: { type: "base64", media_type: "application/pdf", data: attachment.data },
+          title: attachment.name,
+        });
+      } else {
+        content.push({
+          type: "image",
+          source: { type: "base64", media_type: attachment.mediaType, data: attachment.data },
+        });
+      }
+    }
+    content.push({ type: "text", text: message.text });
+    return { role: message.role, content };
+  });
+}
+
+function kindForSdkError(error: unknown): ProviderErrorKind | null {
+  if (error instanceof Anthropic.APIUserAbortError) return "aborted";
+  if (error instanceof Anthropic.APIConnectionError) return "network";
+  if (error instanceof Anthropic.AuthenticationError) return "auth";
+  if (error instanceof Anthropic.PermissionDeniedError) return "auth";
+  if (error instanceof Anthropic.NotFoundError) return "not_found";
+  if (error instanceof Anthropic.RateLimitError) return "rate_limit";
+  if (error instanceof Anthropic.InternalServerError) return "server";
+  if (error instanceof Anthropic.BadRequestError) return "bad_request";
+  if (error instanceof Anthropic.APIError) return "bad_request";
+  return null;
+}
+
+export function mapAnthropicError(error: unknown, model: string): ProviderError {
+  if (error instanceof ProviderError) return error;
+  const kind = kindForSdkError(error) ?? "network";
+  const status = error instanceof Anthropic.APIError ? (error.status ?? null) : null;
+  const detail = error instanceof Error ? error.message : String(error);
+  return new ProviderError({
+    kind,
+    provider: "anthropic",
+    status,
+    message: kind === "aborted" ? "Request cancelled." : `Anthropic: ${detail}`,
+    hint: hintFor(kind, "anthropic", model),
+    cause: error,
+  });
+}
+
+/** Always inspect stop_reason before reading content. */
+export function assertUsableMessage(message: BetaMessage): void {
+  if (message.stop_reason === "refusal") {
+    const explanation = message.stop_details?.explanation;
+    throw new ProviderError({
+      kind: "refusal",
+      provider: "anthropic",
+      message: explanation
+        ? `The model declined: ${explanation}`
+        : "The model declined this request.",
+      hint: hintFor("refusal", "anthropic"),
+    });
+  }
+  if (message.stop_reason === "max_tokens") {
+    throw new ProviderError({
+      kind: "truncated",
+      provider: "anthropic",
+      message: "The response hit the output token limit.",
+      hint: hintFor("truncated", "anthropic"),
+    });
+  }
+}
+
+export function textOf(message: BetaMessage): string {
+  return message.content
+    .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === "text")
+    .map((block) => block.text)
+    .join("");
+}
+
+export function createAnthropicProvider(
+  config: ProviderRuntimeConfig,
+  createClient: (apiKey: string) => AnthropicClient = createAnthropicClient,
+): LLMProvider {
+  const { apiKey, model } = config;
+  const client = (): AnthropicClient => {
+    if (!apiKey) throw missingKeyError("anthropic");
+    return createClient(apiKey);
+  };
+
+  // Note: claude-opus-5-5 always thinks adaptively, so `thinking` is omitted,
+  // and sampling params (temperature/top_p/top_k) must not be sent.
+  return defineProvider({
+    id: "anthropic",
+    model,
+    capabilities: { pdf: true, images: true },
+
+    async requestJSON({ jsonSchema, system, messages, signal }) {
+      try {
+        const stream = client().beta.messages.stream(
+          {
+            model,
+            max_tokens: MAX_TOKENS,
+            betas: BETAS,
+            fallbacks: "default",
+            system,
+            messages: toAnthropicMessages(messages),
+            output_config: {
+              effort: EFFORT,
+              format: { type: "json_schema", schema: jsonSchema },
+            },
+          },
+          { signal },
+        );
+        const message = await stream.finalMessage();
+        assertUsableMessage(message);
+        return textOf(message);
+      } catch (error) {
+        throw mapAnthropicError(error, model);
+      }
+    },
+
+    async *streamText({ system, messages, signal }) {
+      try {
+        const stream = client().beta.messages.stream(
+          {
+            model,
+            max_tokens: MAX_TOKENS,
+            betas: BETAS,
+            fallbacks: "default",
+            system,
+            messages: toAnthropicMessages(messages),
+            output_config: { effort: EFFORT },
+          },
+          { signal },
+        );
+        for await (const event of stream) {
+          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+            yield event.delta.text;
+          }
+        }
+        assertUsableMessage(await stream.finalMessage());
+      } catch (error) {
+        throw mapAnthropicError(error, model);
+      }
+    },
+
+    async testConnection(signal) {
+      try {
+        await client().models.retrieve(model, undefined, { signal });
+      } catch (error) {
+        throw mapAnthropicError(error, model);
+      }
+    },
+  });
+}
