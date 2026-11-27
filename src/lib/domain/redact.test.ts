@@ -44,3 +44,68 @@ describe("redactPII", () => {
     expect(redactPII("ALT 68 U/L")).toEqual({ text: "ALT 68 U/L", count: 0 });
   });
 });
+
+describe("redactPII: pdf.js-style single-spaced text", () => {
+  // pdf.js joins text items with single spaces, so columns collapse onto one line.
+  const line = "Patient Name: Jane Doe DOB: 04/12/1980 MRN: A-99812 Collected: 2026-03-01 Sex: F";
+  const { text } = redactPII(line);
+
+  it("redacts every identifier on the line", () => {
+    expect(text).not.toContain("Jane");
+    expect(text).not.toContain("Doe");
+    expect(text).not.toContain("04/12/1980");
+    expect(text).not.toContain("A-99812");
+  });
+
+  it("keeps the collection date and other non-identifying fields", () => {
+    expect(text).toContain("Collected: 2026-03-01");
+    expect(text).toContain("Sex: F");
+  });
+
+  it("handles multi-word labels that follow a value", () => {
+    const out = redactPII("Name: John Smith Date of Birth: 1 March 1975").text;
+    expect(out).not.toContain("John Smith");
+    expect(out).not.toContain("1975");
+  });
+});
+
+describe("redactPII: identifiers without a separator", () => {
+  it.each([
+    ["DOB 04/12/1980", "04/12/1980"],
+    ["Date of Birth 12-Mar-1975", "1975"],
+    ["MRN 00451234", "00451234"],
+    ["Patient ID 7788123", "7788123"],
+    ["NHS Number 943 476 5919", "943 476 5919"],
+    ["DOB/Age: 04/12/1980 / 45Y", "04/12/1980"],
+  ])("redacts %s", (input, secret) => {
+    expect(redactPII(input).text).not.toContain(secret);
+  });
+});
+
+describe("redactPII: addresses and phone numbers", () => {
+  it.each([
+    ["Address: 221B Baker Street, London NW1 6XE", "Baker"],
+    ["221B Baker Street", "Baker Street"],
+    ["1600 Pennsylvania Ave", "Pennsylvania"],
+    ["Springfield, IL 62704", "62704"],
+    ["London SW1A 1AA", "SW1A 1AA"],
+    ["Call 020 7946 0958", "7946"],
+    ["Tel +44 20 7946 0958", "7946"],
+    ["(555) 123-4567", "123-4567"],
+    ["555.123.4567", "123.4567"],
+  ])("redacts %s", (input, secret) => {
+    expect(redactPII(input).text).not.toContain(secret);
+  });
+
+  it("does not touch result rows, ranges or units", () => {
+    const rows = [
+      "Glucose 95 mg/dL 70-99",
+      "Platelets 250 x10^9/L 150 - 400",
+      "WBC 6.1 10^3/uL 4.0-11.0",
+      "eGFR >60 mL/min/1.73m2",
+      "HbA1c 5.4 % 4.0 - 5.6",
+      "Vitamin B12 450 pg/mL 200-900",
+    ].join("\n");
+    expect(redactPII(rows)).toEqual({ text: rows, count: 0 });
+  });
+});

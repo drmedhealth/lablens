@@ -41,6 +41,20 @@ export interface PrepareOptions {
   providerSupportsPdf: boolean;
 }
 
+/** Name given to attachments sent to a provider (the real file name may identify the patient). */
+export const GENERIC_NAME = "lab-report";
+
+export const UNREDACTED_PHOTO_NOTICE =
+  "Not redacted: photos can't be redacted on-device, so this image was sent to your AI provider " +
+  "as-is, including any name, date of birth or IDs visible in it. The model is told not to copy " +
+  "identifiers into its answer, and LabLens doesn't store the image. To keep identifiers on your " +
+  "device, upload a text-based PDF or cover them before taking the photo.";
+
+export const UNREDACTED_SCAN_NOTICE =
+  "Not redacted: this PDF has no readable text layer (it looks like a scan), so it was sent to " +
+  "your AI provider as-is, including any identifiers printed on it. The model is told not to copy " +
+  "them into its answer.";
+
 /** Converts a File into provider-ready content, applying local redaction where possible. */
 export async function prepareUpload(file: File, options: PrepareOptions): Promise<PreparedUpload> {
   const validation = validateFile(file);
@@ -50,14 +64,12 @@ export async function prepareUpload(file: File, options: PrepareOptions): Promis
   const notices: string[] = [];
 
   if (validation.kind === "image") {
-    if (options.redact) {
-      notices.push(
-        "Photos can't be redacted on-device. The model is instructed to ignore names, dates of birth and IDs, and LabLens never stores them.",
-      );
-    }
+    if (options.redact) notices.push(UNREDACTED_PHOTO_NOTICE);
+    const image = await browser.prepareImage(file);
     return {
       fileName: file.name,
-      content: { kind: "attachments", attachments: [await browser.prepareImage(file)] },
+      // The file name often contains the patient's name, so it is never sent.
+      content: { kind: "attachments", attachments: [{ ...image, name: GENERIC_NAME }] },
       redactedCount: 0,
       notices,
     };
@@ -77,16 +89,19 @@ export async function prepareUpload(file: File, options: PrepareOptions): Promis
     };
   }
 
-  if (options.redact) {
-    notices.push(
-      "This PDF is a scan without a text layer, so identifiers couldn't be removed on-device. The model is instructed to ignore them.",
-    );
-  }
+  if (options.redact) notices.push(UNREDACTED_SCAN_NOTICE);
 
   const attachments: Attachment[] =
     strategy === "pdf"
-      ? [{ kind: "pdf", mediaType: "application/pdf", data: bytesToBase64(bytes), name: file.name }]
-      : await browser.renderPdfPages(bytes, file.name);
+      ? [
+          {
+            kind: "pdf",
+            mediaType: "application/pdf",
+            data: bytesToBase64(bytes),
+            name: `${GENERIC_NAME}.pdf`,
+          },
+        ]
+      : await browser.renderPdfPages(bytes, GENERIC_NAME);
 
   return {
     fileName: file.name,

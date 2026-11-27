@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, FileUp, KeyRound, Loader2, ShieldCheck, X } from "lucide-react";
+import { Check, FileUp, KeyRound, Loader2, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { toast } from "sonner";
 
@@ -252,21 +252,27 @@ export function UploadPanel() {
           />
         ) : null}
 
-        {analysis.phase === "done" &&
+        {analysis.phase !== "idle" &&
         (analysis.notices.length > 0 || analysis.redactedCount > 0) ? (
           <div
-            className="space-y-1 rounded-2xl border border-border bg-surface-muted p-3 text-sm"
-            role="note"
+            className={cn(
+              "space-y-1 rounded-2xl border p-3 text-sm",
+              analysis.notices.length > 0
+                ? "border-high/40 bg-high-soft"
+                : "border-border bg-surface-muted",
+            )}
+            role="status"
           >
             {analysis.redactedCount > 0 ? (
               <p className="flex items-center gap-2 text-fg">
                 <ShieldCheck aria-hidden className="size-4 text-normal" />
                 Removed {analysis.redactedCount} personal identifier
-                {analysis.redactedCount === 1 ? "" : "s"} before sending.
+                {analysis.redactedCount === 1 ? "" : "s"} before sending. Redaction is best-effort.
               </p>
             ) : null}
             {analysis.notices.map((notice) => (
-              <p key={notice} className="text-fg-muted">
+              <p key={notice} className="flex items-start gap-2 text-fg">
+                <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-high" />
                 {notice}
               </p>
             ))}
@@ -277,7 +283,7 @@ export function UploadPanel() {
           checked={redactPII}
           onChange={setRedactPII}
           label="Redact name, date of birth and IDs"
-          description="For text PDFs, identifiers are stripped on your device and only the redacted text is sent."
+          description="For text-based PDFs, identifiers are stripped on your device and only the redacted text is sent. Photos and scanned PDFs can't be redacted: they are sent to your provider as-is."
         />
       </div>
     </Card>
