@@ -401,7 +401,9 @@ export function SettingsDrawer() {
           </div>
         </section>
 
-        <ProfileSection />
+        {/* Mounted only while open: drafts start from the saved (hydrated) profile, and the
+            locale-based unit default is never rendered on the server. */}
+        {open ? <ProfileSection /> : null}
 
         <section aria-labelledby="display-settings" className="space-y-3">
           <h3 id="display-settings" className="text-sm font-semibold text-fg">

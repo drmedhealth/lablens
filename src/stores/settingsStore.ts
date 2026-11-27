@@ -23,6 +23,11 @@ import {
   type SettingsSnapshot,
   type UnitSystem,
 } from "@/lib/domain/settings";
+import {
+  browserLocale,
+  resolveMeasurementSystem,
+  type MeasurementSystem,
+} from "@/lib/domain/measurements";
 
 type ProviderConfigs = Record<ProviderId, ProviderConfig>;
 
@@ -43,6 +48,8 @@ export interface SettingsState {
   unitSystem: UnitSystem;
   profile: Profile;
   guideDismissed: boolean;
+  /** Saved body-measurement units; null means "use the browser locale default". */
+  measurementSystem: MeasurementSystem | null;
   /** Which providers have an encrypted key stored (runtime only). */
   storedKeys: Partial<Record<ProviderId, true>>;
   keysLoaded: boolean;
@@ -56,6 +63,7 @@ export interface SettingsState {
   setUnitSystem: (value: UnitSystem) => void;
   setProfile: (value: Profile) => void;
   setGuideDismissed: (value: boolean) => void;
+  setMeasurementSystem: (value: MeasurementSystem) => void;
   /** Replaces every non-secret setting (used by backup restore). */
   applySnapshot: (snapshot: SettingsSnapshot) => void;
   refreshStoredKeys: () => void;
@@ -80,6 +88,7 @@ export function selectSettingsSnapshot(state: SettingsState): SettingsSnapshot {
     unitSystem: state.unitSystem,
     profile: state.profile,
     guideDismissed: state.guideDismissed,
+    measurementSystem: state.measurementSystem,
   };
 }
 
@@ -94,6 +103,7 @@ export const useSettingsStore = create<SettingsState>()(
       unitSystem: "reported",
       profile: EMPTY_PROFILE,
       guideDismissed: false,
+      measurementSystem: null,
       storedKeys: {},
       keysLoaded: false,
 
@@ -110,6 +120,7 @@ export const useSettingsStore = create<SettingsState>()(
       setUnitSystem: (value) => set({ unitSystem: value }),
       setProfile: (value) => set({ profile: value }),
       setGuideDismissed: (value) => set({ guideDismissed: value }),
+      setMeasurementSystem: (value) => set({ measurementSystem: value }),
       applySnapshot: (snapshot) =>
         set((state) => ({
           ...snapshot,
@@ -155,4 +166,9 @@ export function selectIsProviderReady(state: SettingsState): boolean {
     !PROVIDER_META[state.activeProvider].requiresKey ||
     Boolean(state.storedKeys[state.activeProvider])
   );
+}
+
+/** The effective body-measurement units: the saved choice, else the browser locale default. */
+export function selectMeasurementSystem(state: SettingsState): MeasurementSystem {
+  return resolveMeasurementSystem(state.measurementSystem, browserLocale());
 }

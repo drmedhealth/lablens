@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { LanguageCodeSchema } from "./languages";
+import { HEIGHT_CM_RANGE, MeasurementSystemSchema, WEIGHT_KG_RANGE } from "./measurements";
 import { ProviderConfigSchema, ProviderIdSchema, SceneQualitySchema } from "./schemas";
 
 export {
@@ -24,9 +25,12 @@ export type Sex = z.infer<typeof SexSchema>;
 export const ProfileSchema = z.object({
   sex: SexSchema.nullable().default(null),
   ageYears: z.number().int().min(18).max(120).nullable().default(null),
+  /** Optional, stored in metric; shown in the user's measurement system. Never sent to AI. */
+  heightCm: z.number().min(HEIGHT_CM_RANGE.min).max(HEIGHT_CM_RANGE.max).nullable().default(null),
+  weightKg: z.number().min(WEIGHT_KG_RANGE.min).max(WEIGHT_KG_RANGE.max).nullable().default(null),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
-export const EMPTY_PROFILE: Profile = { sex: null, ageYears: null };
+export const EMPTY_PROFILE: Profile = { sex: null, ageYears: null, heightCm: null, weightKg: null };
 
 /**
  * Non-secret settings: persisted in localStorage and included in backups.
@@ -42,5 +46,7 @@ export const SettingsSnapshotSchema = z.object({
   unitSystem: UnitSystemSchema.default("reported"),
   profile: ProfileSchema.default(EMPTY_PROFILE),
   guideDismissed: z.boolean().default(false),
+  /** Imperial or metric for body measurements; null until the user chooses (locale default). */
+  measurementSystem: MeasurementSystemSchema.nullable().default(null),
 });
 export type SettingsSnapshot = z.infer<typeof SettingsSnapshotSchema>;

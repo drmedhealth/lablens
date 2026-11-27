@@ -64,7 +64,7 @@ Write 120–180 words of flowing plain text (no headings, no lists, no Markdown)
 /** Optional context for explanations: output language and the user's profile. */
 export interface InsightContext {
   language?: LanguageCode;
-  profile?: Profile | null;
+  profile?: Pick<Profile, "sex" | "ageYears"> | null;
 }
 
 /** "40-49" style age band; the exact age is never sent. */

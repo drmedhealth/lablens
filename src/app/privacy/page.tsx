@@ -44,8 +44,9 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>localStorage:</strong> your settings (provider, model, toggles, explanation
-              language, optional age and sex profile), your API keys encrypted with the device key,
-              your theme, and a few interface flags (for example, whether you dismissed the guide).
+              language, units, and the optional profile: sex, age, height and weight), your API keys
+              encrypted with the device key, your theme, and a few interface flags (for example,
+              whether you dismissed the guide).
             </li>
             <li>
               <strong>Service worker cache:</strong> the app&apos;s own files (HTML, scripts,
@@ -79,7 +80,7 @@ export default function PrivacyPage() {
             <li>
               <strong>Explanations:</strong> only structured results (marker names, values, units,
               reference ranges and status), the explanation language you chose and, if you set one,
-              your age band and sex. Never the file.
+              your age band and sex. Never the file, your exact age, height or weight.
             </li>
             <li>
               <strong>Test connection:</strong> a minimal request to check the key and model.

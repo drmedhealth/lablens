@@ -1,4 +1,7 @@
 import type { Profile, Sex } from "./settings";
+
+/** The profile fields used for typical ranges. */
+type ProfileBasics = Pick<Profile, "sex" | "ageYears">;
 import type { LabMarker } from "./schemas";
 import { computeStatus, resolveRange } from "./status";
 import { convertToUnit } from "./units";
@@ -61,7 +64,7 @@ function isSexSpecific(spec: RangeSpec): spec is Record<Sex, TypicalRange> {
 }
 
 /** True once the user has shared at least one profile field. */
-export function hasProfile(profile: Profile | null | undefined): profile is Profile {
+export function hasProfile(profile: ProfileBasics | null | undefined): profile is ProfileBasics {
   return Boolean(profile && (profile.sex || profile.ageYears != null));
 }
 
@@ -72,7 +75,7 @@ export function hasProfile(profile: Profile | null | undefined): profile is Prof
  */
 export function typicalRangeFor(
   marker: Pick<LabMarker, "key" | "name" | "unit">,
-  profile: Profile,
+  profile: ProfileBasics,
 ): { low: number | null; high: number | null } | null {
   const spec = marker.key ? TYPICAL_ADULT_RANGES[marker.key] : undefined;
   if (!spec) return null;
@@ -106,7 +109,7 @@ export interface TypicalRangeMarker extends LabMarker {
  */
 export function withTypicalRange(
   marker: LabMarker,
-  profile: Profile | null | undefined,
+  profile: ProfileBasics | null | undefined,
 ): TypicalRangeMarker {
   if (!hasProfile(profile) || marker.value == null) return { ...marker, typicalRange: false };
   const printed = resolveRange(marker);
