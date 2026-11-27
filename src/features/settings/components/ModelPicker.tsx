@@ -20,11 +20,14 @@ export function ModelPicker({ id }: { id: ProviderId }) {
   const updateProviderConfig = useSettingsStore((s) => s.updateProviderConfig);
   const selectId = useId();
   const known = meta.modelOptions.some((o) => o.id === model);
-  // The model id that was selected when the user picked "Custom model…". Deriving from it
-  // (instead of a boolean) collapses the custom field again when the model changes
-  // elsewhere, e.g. via "Defaults".
-  const [customFrom, setCustomFrom] = useState<string | null>(null);
-  const showCustom = !known || customFrom === model;
+  // Set while the user is entering a custom id: the model selected when they picked
+  // "Custom model…" and the text typed since. The field stays open while the stored model is
+  // one of the two, even if the text passes through a listed id (e.g. "gpt-5.4-mini" on the
+  // way to "gpt-5.4-mini-ft"), and collapses when "Defaults" or another control sets a
+  // different listed id.
+  const [custom, setCustom] = useState<{ from: string; text: string } | null>(null);
+  const editingCustom = custom !== null && (model === custom.text || model === custom.from);
+  const showCustom = !known || editingCustom;
 
   return (
     <div className="space-y-3">
@@ -39,10 +42,10 @@ export function ModelPicker({ id }: { id: ProviderId }) {
           onChange={(e) => {
             const next = e.target.value;
             if (next === CUSTOM_MODEL) {
-              setCustomFrom(model);
+              setCustom({ from: model, text: "" });
               return;
             }
-            setCustomFrom(null);
+            setCustom(null);
             updateProviderConfig(id, { model: next });
           }}
           className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg transition-colors hover:border-border-strong focus-visible:border-focus"
@@ -62,11 +65,15 @@ export function ModelPicker({ id }: { id: ProviderId }) {
       {showCustom ? (
         <TextField
           label="Custom model id"
-          value={known ? "" : model}
+          value={known && custom?.text !== model ? "" : model}
           placeholder={meta.defaultModel}
           spellCheck={false}
           autoComplete="off"
-          onChange={(e) => updateProviderConfig(id, { model: e.target.value })}
+          onChange={(e) => {
+            const text = e.target.value;
+            setCustom({ from: custom?.from ?? model, text });
+            updateProviderConfig(id, { model: text });
+          }}
           hint="Any vision-capable model id your provider offers."
           error={model.trim() ? null : "Model name is required"}
         />

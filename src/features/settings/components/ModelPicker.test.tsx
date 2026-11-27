@@ -45,6 +45,17 @@ describe("ModelPicker", () => {
     expect(select().value).toBe(CUSTOM_MODEL);
   });
 
+  it("keeps the custom field open while the typed id passes through a listed id", () => {
+    render(<ModelPicker id="anthropic" />);
+    fireEvent.change(select(), { target: { value: CUSTOM_MODEL } });
+    for (const text of ["claude-sonnet-5-5", "claude-sonnet-5-5-ft"]) {
+      fireEvent.change(screen.getByLabelText("Custom model id"), { target: { value: text } });
+      expect(select().value).toBe(CUSTOM_MODEL);
+      expect((screen.getByLabelText("Custom model id") as HTMLInputElement).value).toBe(text);
+    }
+    expect(model()).toBe("claude-sonnet-5-5-ft");
+  });
+
   it("shows a stored unknown model as custom and collapses after Defaults", () => {
     useSettingsStore.getState().updateProviderConfig("anthropic", { model: "my-fine-tune" });
     render(<ModelPicker id="anthropic" />);
