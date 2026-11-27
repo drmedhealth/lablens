@@ -20,10 +20,7 @@ npm install          # also installs the Husky pre-commit hook
 npm run dev          # http://localhost:3000
 ```
 
-Requirements: Node.js 20.19+ and npm 10+.
-
-> The repo ships an `.npmrc` with `legacy-peer-deps=true`. A transitive peer cycle in the
-> Vite/Vitest tool chain otherwise breaks resolution; it only affects dev tooling.
+Requirements: Node.js 22+ and npm 10+.
 
 ## Useful scripts
 

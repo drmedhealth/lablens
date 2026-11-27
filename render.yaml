@@ -13,7 +13,7 @@ services:
     pullRequestPreviewsEnabled: true
     envVars:
       - key: NODE_VERSION
-        value: "20"
+        value: "22"
       - key: HUSKY
         value: "0"
       # Public URL used for canonical/OpenGraph/sitemap links. Set it in the dashboard.

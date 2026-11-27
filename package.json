@@ -68,7 +68,7 @@
   "description": "LabLens: an open-source, privacy-first AI lab report interpreter. Bring your own key.",
   "license": "MIT",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.0.0"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs}": [
