@@ -6,7 +6,9 @@ adheres to [Semantic Versioning](https://semver.org/), and commits follow
 [Conventional Commits](https://www.conventionalcommits.org/) so entries can be generated
 from history (`feat:` → Added, `fix:` → Fixed, `perf:`/`refactor:` → Changed).
 
-## [0.2.0] - Unreleased
+## [Unreleased]
+
+## [0.2.0] - 2026-11-27
 
 ### Added
 
@@ -80,3 +82,6 @@ from history (`feat:` → Added, `fix:` → Fixed, `perf:`/`refactor:` → Chang
 - Light, dark and system themes; command palette (Ctrl/Cmd+K); toasts; skeletons.
 - Static export for Render (`render.yaml`) with security headers and a strict CSP.
 - Vitest unit tests, Playwright smoke tests, ESLint, Prettier, Husky and GitHub Actions CI.
+
+[Unreleased]: https://github.com/drmedhealth/lablens/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/drmedhealth/lablens/releases/tag/v0.2.0
