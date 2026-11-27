@@ -109,3 +109,44 @@ describe("redactPII: addresses and phone numbers", () => {
     expect(redactPII(rows)).toEqual({ text: rows, count: 0 });
   });
 });
+
+describe("redactPII: non-English labels", () => {
+  it.each([
+    ["Nombre: Juan Pérez", "Juan Pérez"],
+    ["Paciente: María López", "María López"],
+    ["Fecha de nacimiento: 12/04/1980", "12/04/1980"],
+    ["Nome: João Silva", "João Silva"],
+    ["Data de nascimento: 01/02/1975", "01/02/1975"],
+    ["CPF: 123.456.789-09", "123.456.789-09"],
+    ["Nom : Dupont", "Dupont"],
+    ["Prénom: Marie", "Marie"],
+    ["Date de naissance: 03/04/1990", "03/04/1990"],
+    ["Geburtsdatum: 05.06.1970", "05.06.1970"],
+    ["Vorname: Hans", "Hans"],
+    ["Nachname: Müller", "Müller"],
+    ["Cognome: Rossi", "Rossi"],
+    ["Data di nascita: 07/08/1965", "07/08/1965"],
+    ["Codice fiscale: RSSMRA65M07H501Z", "RSSMRA65M07H501Z"],
+    ["Pt. Name: Ramesh Kumar", "Ramesh Kumar"],
+    ["UHID: MH123456", "MH123456"],
+    ["Naam: Sunita Devi", "Sunita Devi"],
+    ["नाम: सुनीता देवी", "सुनीता देवी"],
+    ["Ref. By: Dr. Sharma", "Sharma"],
+  ])("redacts %s", (input, secret) => {
+    const { text, count } = redactPII(`${input}\nHemoglobin 13.5 g/dL 12-16`);
+    expect(text).not.toContain(secret);
+    expect(count).toBeGreaterThan(0);
+    expect(text).toContain("Hemoglobin 13.5 g/dL 12-16");
+  });
+
+  it("redacts unseparated foreign date-of-birth labels", () => {
+    expect(redactPII("geb. 05.06.1970").text).not.toContain("1970");
+    expect(redactPII("née le 03/04/1990").text).not.toContain("1990");
+  });
+
+  it("keeps the collection date next to a foreign name label", () => {
+    const { text } = redactPII("Nombre: Juan Pérez   Fecha de toma: 2026-03-01");
+    expect(text).toContain("2026-03-01");
+    expect(text).not.toContain("Juan");
+  });
+});

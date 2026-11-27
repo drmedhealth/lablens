@@ -4,6 +4,7 @@ import { REDACTED } from "@/lib/domain/redact";
 
 import {
   GENERIC_NAME,
+  NO_IDENTIFIERS_NOTICE,
   prepareUpload,
   UNREDACTED_PHOTO_NOTICE,
   UNREDACTED_SCAN_NOTICE,
@@ -73,6 +74,13 @@ describe("prepareUpload privacy", () => {
     const upload = await prepareUpload(pdf(), { redact: false, providerSupportsPdf: false });
     if (upload.content.kind !== "attachments") throw new Error("expected attachments");
     for (const a of upload.content.attachments) expect(a.name).not.toContain("Jane");
+  });
+
+  it("says so when redaction found nothing to remove", async () => {
+    pdfText.value = REPORT_TEXT.replace(/^Patient Name.*$/m, "Hospital General");
+    const upload = await prepareUpload(pdf(), { redact: true, providerSupportsPdf: true });
+    expect(upload.redactedCount).toBe(0);
+    expect(upload.notices).toEqual([NO_IDENTIFIERS_NOTICE]);
   });
 
   it("does not warn about redaction when the user turned it off", async () => {

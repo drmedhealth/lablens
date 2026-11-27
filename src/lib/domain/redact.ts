@@ -1,8 +1,10 @@
 /**
  * Best-effort removal of obvious personal identifiers from report text before
  * it leaves the device. It targets labelled fields (Name, DOB, MRN, ...) and
- * common identifier formats. It is a safety net, not a guarantee: an unlabelled
- * name printed on its own line, for example, can't be recognised.
+ * common identifier formats. Labels are recognised in English plus common
+ * Spanish, Portuguese, French, German, Italian and Hindi (Devanagari and
+ * transliterated) variants. It is a safety net, not a guarantee: an unlabelled
+ * name printed on its own line, or a label in another language, can't be recognised.
  */
 export const REDACTED = "[REDACTED]";
 
@@ -31,6 +33,24 @@ const LABELLED_FIELDS = [
   String.raw`phone|tel(?:ephone)?|mobile|cell|fax`,
   String.raw`e-?mail`,
   String.raw`referring\s*(?:physician|doctor)|ordering\s*(?:physician|provider)|physician|doctor|clinician`,
+  // Common on Indian reports.
+  String.raw`pt\.?\s*name|uhid|abha(?:\s*(?:id|no\.?|number))?|aadhaa?r(?:\s*(?:no\.?|number))?`,
+  String.raw`(?:reg(?:istration)?|lab|ip|op|bill|visit)\s*(?:id|no\.?|number|#)`,
+  String.raw`ref(?:\.|erred)?\s*by`,
+  // Spanish
+  String.raw`nombre(?:\s*(?:y\s*apellidos?|del\s*paciente|completo))?|apellidos?|paciente`,
+  String.raw`fecha\s*de\s*nacimiento|f\.\s*(?:de\s*)?nac\.?|dni|nie|curp|rut`,
+  String.raw`(?:n[ºo°.]*\s*(?:de\s*)?)?historia(?:\s*cl[ií]nica)?|nhc|direcci[oó]n|domicilio|tel[eé]fono|correo(?:\s*electr[oó]nico)?|m[eé]dico(?:\s*solicitante)?`,
+  // Portuguese
+  String.raw`nome(?:\s*(?:do\s*paciente|completo))?|data\s*de\s*nascimento|cpf|rg|prontu[aá]rio|cart[aã]o\s*sus|endere[cç]o|telefone`,
+  // French
+  String.raw`nom(?:\s*de\s*naissance)?|pr[eé]nom|patient(?:e)?|date\s*de\s*naissance|n[eé]e?\s*le|nir|n[°o]?\s*(?:de\s*)?(?:s[eé]curit[eé]\s*sociale|dossier)|adresse|t[eé]l[eé]phone|courriel|m[eé]decin(?:\s*prescripteur)?|docteur`,
+  // German
+  String.raw`vorname|nachname|patient(?:in)?|geburtsdatum|geb\.|versicherten(?:-?nummer|-?nr\.?)|krankenversicherungsnummer|patienten-?(?:id|nr\.?|nummer)|anschrift|telefon|[aä]rzt(?:in)?|einsender`,
+  // Italian
+  String.raw`cognome|paziente|data\s*di\s*nascita|codice\s*fiscale|tessera\s*sanitaria|indirizzo|medico\s*curante`,
+  // Hindi (transliterated and Devanagari)
+  String.raw`naam|mareez|mariz|rogi(?:\s*ka\s*naam)?|janm?a?\s*tithi|pita\s*ka\s*naam|नाम|मरीज़?|रोगी|जन्म\s*तिथि|पता|फ़ोन|फोन`,
 ];
 /** Labels like "DOB/Age" or "Name / Sex" still count as the identifier label. */
 const LABEL = String.raw`(?:${LABELLED_FIELDS.join("|")})(?:\s*\/\s*(?:age|sex|gender))?`;
@@ -53,11 +73,11 @@ const ID_VALUE = String.raw`(?:\d{3}[\s-]\d{3}[\s-]\d{4}|(?=[a-z0-9\-]*\d)[a-z0-
 
 const UNSEPARATED_PATTERNS: readonly RegExp[] = [
   new RegExp(
-    String.raw`(^|[\s|,;(])(d\.?o\.?b\.?|date\s*of\s*birth|birth\s*date)\s+${DATE_VALUE}`,
+    String.raw`(^|[\s|,;(])(d\.?o\.?b\.?|date\s*of\s*birth|birth\s*date|geb\.|geburtsdatum|fecha\s*de\s*nacimiento|date\s*de\s*naissance|n[eé]e?\s*le|data\s*d[ei]\s*nascit(?:a|ment)o?|janm?a?\s*tithi|जन्म\s*तिथि)\s+${DATE_VALUE}`,
     "gim",
   ),
   new RegExp(
-    String.raw`(^|[\s|,;(])(mrn|patient\s*id|medical\s*record\s*(?:number|no\.?)?|(?:nhs|health|insurance|member|policy|account|accession|chart)\s*(?:id|no\.?|number))\s+${ID_VALUE}`,
+    String.raw`(^|[\s|,;(])(mrn|uhid|dni|nie|cpf|nir|aadhaa?r|codice\s*fiscale|patient\s*id|medical\s*record\s*(?:number|no\.?)?|(?:nhs|health|insurance|member|policy|account|accession|chart|reg(?:istration)?|lab)\s*(?:id|no\.?|number))\s+${ID_VALUE}`,
     "gim",
   ),
 ];

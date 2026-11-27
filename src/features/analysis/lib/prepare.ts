@@ -55,6 +55,10 @@ export const UNREDACTED_SCAN_NOTICE =
   "your AI provider as-is, including any identifiers printed on it. The model is told not to copy " +
   "them into its answer.";
 
+export const NO_IDENTIFIERS_NOTICE =
+  "No identifiers detected; your report may use labels we don't recognise. The text was sent " +
+  "as extracted, so any name, date of birth or ID on it may have reached your AI provider.";
+
 /** Converts a File into provider-ready content, applying local redaction where possible. */
 export async function prepareUpload(file: File, options: PrepareOptions): Promise<PreparedUpload> {
   const validation = validateFile(file);
@@ -81,6 +85,7 @@ export async function prepareUpload(file: File, options: PrepareOptions): Promis
 
   if (strategy === "text") {
     const result = options.redact ? redactPII(text) : { text, count: 0 };
+    if (options.redact && result.count === 0) notices.push(NO_IDENTIFIERS_NOTICE);
     return {
       fileName: file.name,
       content: { kind: "text", text: result.text },

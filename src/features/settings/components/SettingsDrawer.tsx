@@ -349,8 +349,8 @@ export function SettingsDrawer() {
           <Switch
             checked={redactPII}
             onChange={setRedactPII}
-            label="Redact name, date of birth and IDs"
-            description="Strips obvious identifiers from text PDFs on your device before anything is sent."
+            label="Try to remove identifiers (best-effort)"
+            description="Removes labelled identifiers (name, date of birth, IDs) from text PDFs on your device before sending. It can miss unlabelled or unfamiliar ones, and can't redact photos or scans."
           />
           <p className="text-xs text-fg-muted">
             Keys are encrypted with AES-GCM using a non-extractable key generated on this device and

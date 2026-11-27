@@ -282,8 +282,8 @@ export function UploadPanel() {
         <Switch
           checked={redactPII}
           onChange={setRedactPII}
-          label="Redact name, date of birth and IDs"
-          description="For text-based PDFs, identifiers are stripped on your device and only the redacted text is sent. Photos and scanned PDFs can't be redacted: they are sent to your provider as-is."
+          label="Try to remove identifiers (best-effort)"
+          description="For text-based PDFs, LabLens looks for labelled fields such as name, date of birth and IDs (in English and several other languages) and removes them on your device before sending. It can miss identifiers it doesn't recognise. Photos and scanned PDFs can't be redacted and are sent to your provider as-is."
         />
       </div>
     </Card>
