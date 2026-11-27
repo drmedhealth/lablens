@@ -34,7 +34,10 @@ export function buildExtractionMessages(content: PreparedContent): ChatMessage[]
   return [
     {
       role: "user",
-      text: "Extract all markers from this lab report.",
+      text:
+        content.attachments.length > 1
+          ? `These ${content.attachments.length} images are consecutive pages of ONE lab report. Extract all markers from every page, without duplicating a marker that appears on two pages.`
+          : "Extract all markers from this lab report.",
       attachments: content.attachments,
     },
   ];

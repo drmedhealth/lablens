@@ -18,7 +18,7 @@ import { useUiStore } from "@/stores/uiStore";
 import { formatDate } from "@/lib/utils/format";
 
 import { ACCEPT_ATTRIBUTE } from "../lib/files";
-import { validateSelection } from "../lib/prepare";
+import { MAX_PHOTOS, validateSelection } from "../lib/prepare";
 
 const STEPS: { phase: Exclude<AnalysisPhase, "idle" | "done" | "error">; label: string }[] = [
   { phase: "preparing", label: "Reading file on your device" },
@@ -175,7 +175,7 @@ export function UploadPanel() {
       <CardHeader
         icon={<FileUp className="size-5" />}
         title="Analyse a report"
-        description={`PDF, PNG, JPEG or WebP up to 20 MB · Provider: ${providerLabel}`}
+        description={`A PDF, or up to ${MAX_PHOTOS} photos (PNG, JPEG, WebP) of one report · 20 MB each · Provider: ${providerLabel}`}
       />
 
       <div className="mt-5 space-y-4">
@@ -231,13 +231,17 @@ export function UploadPanel() {
             >
               <FileUp aria-hidden className="mx-auto size-8 text-accent" />
               <p className="mt-3 text-sm font-medium text-fg">Drag and drop your lab report here</p>
+              <p className="mt-1 text-xs text-fg-muted">
+                Several pages? Select all the photos at once; they&apos;re read as one report.
+              </p>
               <p className="mt-1 text-xs text-fg-muted">or</p>
               <Button className="mt-3" onClick={() => inputRef.current?.click()}>
-                Choose a file
+                Choose file or photos
               </Button>
               <input
                 ref={inputRef}
                 type="file"
+                multiple
                 accept={ACCEPT_ATTRIBUTE}
                 className="sr-only"
                 aria-label="Upload lab report"

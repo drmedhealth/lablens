@@ -225,3 +225,14 @@ describe("explanation language and profile context", () => {
     expect(insights.language).toBe("es");
   });
 });
+
+describe("multi-photo extraction prompt", () => {
+  it("tells the model that several images are pages of one report", () => {
+    const page = { kind: "image" as const, mediaType: "image/jpeg" as const, data: "x", name: "p" };
+    const many = buildExtractionMessages({ kind: "attachments", attachments: [page, page, page] });
+    expect(many[0]?.text).toMatch(/These 3 images are consecutive pages of ONE lab report/);
+    expect(many[0]?.attachments).toHaveLength(3);
+    const one = buildExtractionMessages({ kind: "attachments", attachments: [page] });
+    expect(one[0]?.text).toBe("Extract all markers from this lab report.");
+  });
+});
