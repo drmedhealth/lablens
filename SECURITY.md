@@ -42,12 +42,30 @@ log or proxy your keys or your lab reports.
 
 ## Health data
 
-- Uploaded files are processed in the browser. When "Redact name, DOB and IDs" is on and a PDF
-  has a text layer, identifiers are removed on-device and only the redacted text is sent.
-  Photos and scanned PDFs cannot be redacted locally; the model is instructed not to return
-  identifiers, and the extraction schema has no fields for them.
-- Explanation requests send only structured marker data (names, values, units, ranges, status).
-- Saved reports live in your browser's IndexedDB and can be deleted from the Reports panel.
+- Uploaded files are processed in the browser. When "Try to remove identifiers (best-effort)"
+  is on and a PDF has a text layer, LabLens removes labelled identifiers (name, date of birth,
+  IDs; English plus common Spanish, Portuguese, French, German, Italian and Hindi labels)
+  on-device and sends only the redacted text. Redaction can miss identifiers; when it finds
+  none, the app says so. Photos and scanned PDFs cannot be redacted locally; the model is
+  instructed not to return identifiers, and the extraction schema has no fields for them.
+- Explanation requests send only structured marker data (names, values, units, ranges, status),
+  the chosen explanation language and, if the user set a profile, sex and an age band (never
+  the exact age). Optional height and weight stay on the device.
+- Saved reports live in your browser's IndexedDB and can be deleted one by one (with undo) or
+  all at once. Settings > Your data > Delete all my data wipes IndexedDB, LabLens storage,
+  caches and the service worker.
+- Backups (`.json`) contain your health data in plain text and never API keys; store them
+  safely. Shared `.lablens` files are encrypted with AES-256-GCM using a key derived from your
+  password with PBKDF2-SHA-256 (600,000 iterations). Their security depends on the password,
+  which should be shared separately.
+- The service worker caches only the app's own files. It never handles or caches requests to
+  AI providers.
+
+## Donation addresses
+
+The only official donation addresses are those on <https://lablens.org/support> and in this
+repository's README. A unit test pins them, but a fork can change both, so always check the
+domain.
 
 ## Dependencies
 

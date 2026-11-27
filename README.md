@@ -28,17 +28,32 @@ for your doctor. It runs entirely in your browser with **your own AI key**.
 ## Features
 
 - **Extraction from PDFs and photos.** A vision-capable LLM returns every marker (name, value,
-  unit, reference range, flag) as JSON that is repaired and validated with zod.
+  unit, reference range, flag) as JSON that is repaired and validated with zod. Several photos
+  of one report (up to 8 pages) are read in a single request.
+- **Check and correct.** Fix any misread value, unit, range or flag; status is recalculated and
+  the marker is marked as edited by you. Missing or ambiguous report dates are flagged
+  ("Date guessed: please confirm") and editable. Duplicate uploads are detected.
 - **Results table.** Low, normal and high status with severity colouring, an icon and a text
-  label, plus a range-position bar, search, an out-of-range filter and organ filters.
+  label, plus a range-position bar, search, an out-of-range filter and organ filters. Stacked
+  cards on phones. Qualitative results (Positive/Reactive/Detected) are flagged.
+- **Units.** Show values as reported, in SI or in conventional units (glucose, cholesterol,
+  triglycerides, creatinine, urea/BUN, HbA1c, vitamin D, haemoglobin, uric acid, calcium,
+  bilirubin). Trends combine labs that use different units.
+- **Optional profile.** Sex and age add typical adult ranges when a lab prints none, always
+  labelled "typical range, not from your lab". Height and weight in Imperial or Metric (by
+  locale until you choose) stay on your device.
 - **Plain-language explanations.** What each abnormal marker measures, common causes and
-  lifestyle factors. The overview streams in live. An offline reference library covers about
-  30 common markers when no key is set.
+  lifestyle factors. The overview streams in live, in English, Spanish, Hindi, French, German,
+  Portuguese, Arabic or Chinese. An offline reference library (English) covers about 30 common
+  markers when no key is set.
 - **Trends.** Each report is stored locally in IndexedDB by collection date. Markers that appear
   in several reports get an accessible chart with the reference band, a crosshair tooltip,
   keyboard navigation and a table view.
 - **Questions for your doctor.** Generated for your results. Copy them, download a Markdown
-  summary, or print or save as PDF.
+  summary, print or save as PDF, or share an encrypted, password-protected `.lablens` file.
+- **Your data, your control.** Back up and restore everything except API keys, delete all your
+  data in one step, and undo report deletions.
+- **Works offline.** A small service worker caches the app shell (never AI requests).
 - **Demo mode.** Three bundled, dated sample reports, so everything works without uploading.
 - **3D body.** A procedural, translucent body whose liver, kidneys, heart, thyroid, pancreas and
   blood cells glow for abnormal markers. Click an organ to filter results. Quality adapts to the
@@ -74,12 +89,15 @@ keys also destroys the device key. Details and limitations are in [SECURITY.md](
 
 - **Local-first.** Files are processed in your browser, and reports are saved only in your
   browser's IndexedDB. Delete one or all of them at any time.
-- **On-device redaction.** With "Redact name, date of birth and IDs" on (the default), text
-  PDFs are read with pdf.js, identifiers are stripped locally, and **only the redacted text is
-  sent**. Photos and scanned PDFs can't be redacted locally; LabLens says so, and the extraction
-  schema has no fields for identifiers.
+- **On-device redaction.** With "Try to remove identifiers (best-effort)" on (the default), text
+  PDFs are read with pdf.js, labelled identifiers (English plus common Spanish, Portuguese,
+  French, German, Italian and Hindi labels) are stripped locally, and **only the redacted text
+  is sent**. It can miss identifiers and tells you when it found none. Photos and scanned PDFs
+  can't be redacted locally; LabLens says so, and the extraction schema has no fields for
+  identifiers.
 - **Minimal explanation requests.** Only structured marker data (name, value, unit, range,
-  status) is sent, never the file.
+  status), your chosen language and, if set, your sex and age band are sent, never the file.
+- **No analytics, trackers or cookies.** See the [privacy page](https://lablens.org/privacy).
 - **Strict CSP.** In production the network is limited to the provider APIs and localhost
   Ollama (`render.yaml`).
 
@@ -87,7 +105,7 @@ See the [threat model](docs/ARCHITECTURE.md#privacy-and-threat-model).
 
 ## Quick start
 
-Requirements: **Node.js 20.19+** and npm 10+.
+Requirements: **Node.js 22+** and npm 10+.
 
 ```bash
 git clone https://github.com/drmedhealth/lablens.git
@@ -100,14 +118,15 @@ Open <http://localhost:3000>, click **Explore the demo**, then open **Settings**
 and upload your own report.
 
 ```bash
-npm run build      # static export to ./out
+npm run build      # static export to ./out (+ out/sw.js, the per-build service worker)
 npm run preview    # serve ./out on http://localhost:4173
 npm test           # unit tests (Vitest)
 npm run test:e2e   # Playwright smoke tests (after `npx playwright install chromium` and a build)
 ```
 
-No environment variables are required. Optionally copy `.env.example` to `.env.local` and set
-`NEXT_PUBLIC_SITE_URL` for canonical and OpenGraph URLs.
+No environment variables are required. Canonical, OpenGraph, sitemap and robots URLs default
+to <https://lablens.org>; set `NEXT_PUBLIC_SITE_URL` to override them (production builds ignore
+localhost values).
 
 ## Provider setup
 
@@ -161,7 +180,20 @@ The repo includes a [`render.yaml`](render.yaml) Blueprint for a **Static Site**
 - Build: `npm ci && npm run build`. Publish: `./out`.
 - Security headers: CSP, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`,
   HSTS, and long-lived caching for hashed assets.
-- Set `NEXT_PUBLIC_SITE_URL` in the Render dashboard to your public URL.
+- `NEXT_PUBLIC_SITE_URL` is set to `https://lablens.org`; clean URLs for `/privacy`, `/terms`
+  and `/support` are rewrites, and `sw.js` is served with `no-cache`.
+
+#### Custom domain (lablens.org, registered at Hostinger)
+
+1. In Render: open the static site > **Settings > Custom Domains** and add `lablens.org` and
+   `www.lablens.org` (the Blueprint lists both). Render shows the DNS targets and redirects
+   `www` to the apex automatically once both are verified.
+2. In Hostinger: **Domains > DNS / Nameservers > DNS records**:
+   - Apex `@`: an `ALIAS`/`ANAME` record to your Render host (`<service>.onrender.com`) if
+     offered; otherwise an `A` record to the IP address Render shows for apex domains. Remove
+     any other `A`/`AAAA` records on `@`.
+   - `www`: a `CNAME` to `<service>.onrender.com`.
+3. Back in Render, click **Verify**. Render issues TLS certificates automatically.
 
 ### Anywhere else
 
@@ -191,13 +223,31 @@ matrix and threat model.
 
 ## Roadmap
 
-- [ ] Unit conversion (mg/dL ↔ mmol/L) so trends can combine labs
-- [ ] Age- and sex-specific reference ranges where the lab doesn't print one
-- [ ] Encrypted export and import of saved reports between devices
+- [x] Unit conversion (SI ↔ conventional) so trends can combine labs
+- [x] Typical adult ranges (by sex) where the lab doesn't print one
+- [x] Encrypted, password-protected export and import of reports
+- [x] Explanations in several languages
+- [x] PWA with offline caching of the app shell
 - [ ] Per-marker trend annotations (medication changes, fasting state)
-- [ ] Translations (i18n) for the UI and explanations
-- [ ] PWA with offline caching of the app shell
+- [ ] Translations (i18n) for the app interface itself
 - [ ] Optional on-device OCR for redacting photos before sending
+
+## Support the project
+
+LabLens is free and open source, and you use your own AI key. If it helped you, donations help
+pay for hosting and development. Thank you, and no pressure.
+
+- [GitHub Sponsors](https://github.com/sponsors/drmedhealth)
+- [Ko-fi](https://ko-fi.com/drnileshlp)
+- [Buy Me a Coffee](https://buymeacoffee.com/drnileshlp)
+- **Bitcoin (BTC, native SegWit):** `bc1q9zzd3725w54uxh6wuty4cw2ua0myk8m42hr86t`
+- **Ethereum (ETH, Ethereum mainnet only):** `0xDaE66ac4dB7FF14EE7ceEEBaAa6d5a916fB30E0d`
+
+> [!WARNING]
+> Only send to the addresses shown on the official site (<https://lablens.org/support>) or this
+> official GitHub repo (<https://github.com/drmedhealth/lablens>). Forks may change them.
+
+Starring the repo, reporting bugs and sharing LabLens help too.
 
 ## Contributing
 
@@ -213,6 +263,9 @@ misreading values from a photo. Always check extracted values against your origi
 discuss your results with a qualified healthcare professional. Never delay seeking medical
 advice because of something you read in LabLens.
 
+See also the [privacy policy](https://lablens.org/privacy) and
+[terms of use and accessibility statement](https://lablens.org/terms).
+
 ## License
 
-[MIT](LICENSE) © LabLens contributors
+[MIT](LICENSE) © LabLens contributors. Developed by Dr. Nilesh Panchal.
