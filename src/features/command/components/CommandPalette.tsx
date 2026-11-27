@@ -2,6 +2,7 @@
 
 import { Command } from "cmdk";
 import {
+  Compass,
   FileDown,
   FileUp,
   FlaskConical,
@@ -174,6 +175,19 @@ export function CommandPalette() {
       group: "Appearance",
       icon: Monitor,
       run: () => setTheme("system"),
+    },
+    {
+      id: "guide",
+      label: "Show the getting-started guide",
+      group: "App",
+      icon: Compass,
+      run: () => {
+        useSettingsStore.getState().setGuideDismissed(false);
+        setTimeout(
+          () => document.getElementById("guide-title")?.scrollIntoView({ block: "center" }),
+          50,
+        );
+      },
     },
     {
       id: "settings",

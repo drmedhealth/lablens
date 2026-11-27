@@ -133,3 +133,14 @@ test.describe("mobile (390px)", () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 });
+
+test("the getting-started guide can be dismissed and stays dismissed", async ({ page }) => {
+  await page.goto("/");
+  const guide = page.getByTestId("getting-started");
+  await expect(guide).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss the getting-started guide" }).click();
+  await expect(guide).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByTestId("getting-started")).toBeHidden();
+});

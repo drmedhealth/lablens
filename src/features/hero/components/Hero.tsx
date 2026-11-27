@@ -68,6 +68,7 @@ export function Hero() {
               variant="secondary"
               leftIcon={<FlaskConical aria-hidden className="size-5" />}
               onClick={() => {
+                useUiStore.getState().markDemoExplored();
                 setMode("demo");
                 setActiveTab("results");
                 scrollToWorkspace();

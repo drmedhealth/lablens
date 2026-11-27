@@ -17,6 +17,8 @@ export interface UiState {
   pendingUpload: readonly File[] | null;
   /** The last files sent for analysis, for "Try again" and "Analyse anyway". */
   lastUpload: readonly File[] | null;
+  /** The user opened the demo this session (getting-started step 1). */
+  demoExplored: boolean;
 
   openSettings: () => void;
   closeSettings: () => void;
@@ -26,6 +28,7 @@ export interface UiState {
   requestUpload: () => void;
   setPendingUpload: (files: readonly File[] | null) => void;
   setLastUpload: (files: readonly File[] | null) => void;
+  markDemoExplored: () => void;
 }
 
 export const useUiStore = create<UiState>()((set) => ({
@@ -36,6 +39,7 @@ export const useUiStore = create<UiState>()((set) => ({
   uploadRequest: 0,
   pendingUpload: null,
   lastUpload: null,
+  demoExplored: false,
 
   openSettings: () => set({ settingsOpen: true, commandOpen: false }),
   closeSettings: () => set({ settingsOpen: false }),
@@ -44,5 +48,6 @@ export const useUiStore = create<UiState>()((set) => ({
   setOrganFilter: (organ) => set({ organFilter: organ }),
   requestUpload: () => set((s) => ({ uploadRequest: s.uploadRequest + 1, commandOpen: false })),
   setLastUpload: (files) => set({ lastUpload: files }),
+  markDemoExplored: () => set({ demoExplored: true }),
   setPendingUpload: (files) => set({ pendingUpload: files && files.length > 0 ? files : null }),
 }));

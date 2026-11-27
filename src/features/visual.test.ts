@@ -107,3 +107,24 @@ describe("low-power toast", () => {
     expect(shouldAnnounceDowngrade(null, true)).toBe(false);
   });
 });
+
+describe("getting-started guide progress", () => {
+  it("tracks demo, key and upload steps", async () => {
+    const { guideProgress } = await import("./onboarding/components/GettingStarted");
+    expect(guideProgress({ demoExplored: false, providerReady: false, savedReports: 0 })).toEqual({
+      demo: false,
+      key: false,
+      upload: false,
+    });
+    expect(guideProgress({ demoExplored: true, providerReady: false, savedReports: 0 })).toEqual({
+      demo: true,
+      key: false,
+      upload: false,
+    });
+    expect(guideProgress({ demoExplored: false, providerReady: true, savedReports: 2 })).toEqual({
+      demo: true,
+      key: true,
+      upload: true,
+    });
+  });
+});
