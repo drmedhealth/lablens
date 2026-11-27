@@ -8,6 +8,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import type { LabReport } from "@/lib/domain/schemas";
 
 import { exportMarkdown, printSummary } from "../lib/actions";
+import { ShareCard } from "./ShareCard";
 
 export function ExportPanel({ report }: { report: LabReport }) {
   const questions = report.insights?.doctorQuestions ?? [];
@@ -92,6 +93,12 @@ export function ExportPanel({ report }: { report: LabReport }) {
           </p>
         </div>
       </Card>
+
+      {report.source === "upload" ? (
+        <div className="lg:col-start-2">
+          <ShareCard report={report} />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   type ImportMode,
 } from "@/lib/backup/backup";
 import { deleteAllLocalData } from "@/lib/backup/wipe";
+import { decryptText, isEncryptedFile } from "@/lib/share/encryptedFile";
 import { toIsoDate } from "@/lib/domain/normalize";
 import { downloadText, formatDate } from "@/lib/utils/format";
 import { confirmAction } from "@/stores/confirmStore";
@@ -140,10 +141,82 @@ function ImportDialog({ backup, onClose }: { backup: Backup | null; onClose: () 
   );
 }
 
+function PasswordDialog({
+  open,
+  onClose,
+  onUnlock,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onUnlock: (password: string) => Promise<string | null>;
+}) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+
+  const close = () => {
+    setPassword("");
+    setError(null);
+    onClose();
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      title="Open encrypted file"
+      description="Enter the password the sender gave you. It's used only on this device."
+    >
+      <form
+        className="space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          const problem = await onUnlock(password);
+          setBusy(false);
+          setError(problem);
+          if (!problem) setPassword("");
+        }}
+      >
+        <div className="space-y-1.5">
+          <label htmlFor={id} className="block text-sm font-medium text-fg">
+            Password
+          </label>
+          <input
+            id={id}
+            type="password"
+            autoComplete="off"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
+            className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg"
+          />
+          {error ? (
+            <p id={`${id}-error`} role="alert" className="text-xs font-medium text-severe">
+              {error}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" size="sm" onClick={close}>
+            Cancel
+          </Button>
+          <Button type="submit" size="sm" loading={busy} disabled={!password}>
+            Open
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 /** Backup, restore and "Delete all my data". */
 export function DataSection() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Backup | null>(null);
+  const [locked, setLocked] = useState<string | null>(null);
   const myCount = useReportStore((s) => s.myReports.length);
 
   const exportBackup = () => {
@@ -162,12 +235,30 @@ export function DataSection() {
   };
 
   const importFile = async (file: File) => {
-    const parsed = parseBackup(await file.text());
+    const text = await file.text();
+    if (isEncryptedFile(text)) {
+      setLocked(text);
+      return;
+    }
+    const parsed = parseBackup(text);
     if (!parsed.ok) {
       toast.error("Couldn't read that backup", { description: parsed.error });
       return;
     }
     setPending(parsed.backup);
+  };
+
+  const unlock = async (password: string): Promise<string | null> => {
+    if (!locked) return null;
+    try {
+      const parsed = parseBackup(await decryptText(locked, password));
+      if (!parsed.ok) return parsed.error;
+      setLocked(null);
+      setPending(parsed.backup);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : "Couldn't open the file.";
+    }
   };
 
   const deleteEverything = async () => {
@@ -199,7 +290,8 @@ export function DataSection() {
       </h3>
       <p className="text-xs text-fg-muted">
         Back up your {myCount} saved report{myCount === 1 ? "" : "s"} and settings to a JSON file
-        (API keys are never included), or restore one on any device.
+        (API keys are never included), or restore one on any device. Import also opens
+        password-protected .lablens files shared with you.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -221,10 +313,10 @@ export function DataSection() {
         <input
           ref={fileRef}
           type="file"
-          accept="application/json,.json"
+          accept="application/json,.json,.lablens"
           className="sr-only"
           tabIndex={-1}
-          aria-label="Choose a LabLens backup file"
+          aria-label="Choose a LabLens backup or .lablens file"
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
@@ -240,6 +332,7 @@ export function DataSection() {
       >
         Delete all my data
       </Button>
+      <PasswordDialog open={locked !== null} onClose={() => setLocked(null)} onUnlock={unlock} />
       <ImportDialog
         key={pending ? pending.exportedAt + pending.reports.length : "closed"}
         backup={pending}
