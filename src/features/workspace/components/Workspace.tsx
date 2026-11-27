@@ -94,12 +94,12 @@ export function Workspace() {
       </Reveal>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-        <div className="space-y-6">
-          <UploadPanel />
-          <ReportHistory />
-        </div>
-
-        <div className="glass min-w-0 space-y-5 rounded-3xl p-4 sm:p-6">
+        {/* The report comes first in the DOM so phones show results before the upload form;
+            on large screens it sits in the right-hand column. */}
+        <div
+          id="report-panel"
+          className="glass min-w-0 scroll-mt-20 space-y-5 rounded-3xl p-4 sm:p-6 lg:order-2"
+        >
           {report ? (
             <>
               <header className="flex flex-wrap items-end justify-between gap-3">
@@ -168,6 +168,11 @@ export function Workspace() {
               action={<Button onClick={requestUpload}>Upload a report</Button>}
             />
           )}
+        </div>
+
+        <div className="space-y-6 lg:order-1">
+          <UploadPanel />
+          <ReportHistory />
         </div>
       </div>
     </section>

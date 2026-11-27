@@ -225,3 +225,11 @@
     color: #000000 !important;
   }
 }
+
+/* Hides the scrollbar of horizontally scrolling strips that show their own arrows. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

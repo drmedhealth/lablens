@@ -52,6 +52,69 @@ function RangeBar({ marker }: { marker: LabMarker }) {
   );
 }
 
+function referenceLabel(m: LabMarker): string {
+  return `${formatRange(m)}${m.unit ? ` ${m.unit}` : ""}`;
+}
+
+function markerSubtitle(m: LabMarker): string {
+  return `${m.displayName !== m.name ? `${m.name} · ` : ""}${ORGAN_LABELS[m.organ]}${
+    m.userEdited ? " · Edited by you" : ""
+  }`;
+}
+
+/** Stacked cards used below the `sm` breakpoint instead of the wide table. */
+function MarkerCards({
+  rows,
+  caption,
+  onEdit,
+}: {
+  rows: LabMarker[];
+  caption: string;
+  onEdit: ((id: string) => void) | null;
+}) {
+  return (
+    <ul aria-label={caption} className="space-y-2 sm:hidden">
+      {rows.map((m) => (
+        <li key={m.id} className="rounded-2xl border border-border bg-surface p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p
+                className={cn("text-fg", isOutOfRange(m.status) ? "font-semibold" : "font-medium")}
+              >
+                {m.displayName}
+              </p>
+              <p className="text-xs text-fg-subtle">{markerSubtitle(m)}</p>
+            </div>
+            <StatusBadge status={m.status} severity={m.severity} />
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <dt className="text-xs text-fg-muted">Result</dt>
+              <dd className="font-medium text-fg tabular-nums">{formatMarkerValue(m)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-fg-muted">Reference range</dt>
+              <dd className="text-fg tabular-nums">{referenceLabel(m)}</dd>
+            </div>
+          </dl>
+          {onEdit ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mt-2 -ml-2"
+              leftIcon={<Pencil aria-hidden className="size-4" />}
+              aria-label={`Correct ${m.displayName}`}
+              onClick={() => onEdit(m.id)}
+            >
+              Correct
+            </Button>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ResultsTable({ report }: { report: LabReport }) {
   const [view, setView] = useState<View>("all");
   const [query, setQuery] = useState("");
@@ -122,81 +185,83 @@ export function ResultsTable({ report }: { report: LabReport }) {
           description="Try clearing the search or the organ filter."
         />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border">
-          <table className="w-full min-w-[640px] text-sm">
-            <caption className="sr-only">
-              Lab results for {report.date}. {rows.length} markers shown.
-            </caption>
-            <thead className="bg-surface-muted text-left text-xs tracking-wide text-fg-muted uppercase">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Marker
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Result
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Reference
-                </th>
-                <th scope="col" className="hidden px-4 py-3 font-semibold md:table-cell">
-                  Position
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  Status
-                </th>
-                {editable ? (
-                  <th scope="col" className="px-2 py-3">
-                    <span className="sr-only">Correct</span>
+        <>
+          <MarkerCards
+            rows={rows}
+            caption={`Lab results for ${report.date}`}
+            onEdit={editable ? setEditingId : null}
+          />
+          <div className="hidden overflow-x-auto rounded-2xl border border-border sm:block">
+            <table className="w-full min-w-[640px] text-sm">
+              <caption className="sr-only">
+                Lab results for {report.date}. {rows.length} markers shown.
+              </caption>
+              <thead className="bg-surface-muted text-left text-xs tracking-wide text-fg-muted uppercase">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-semibold">
+                    Marker
                   </th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border bg-surface">
-              {rows.map((m) => (
-                <tr
-                  key={m.id}
-                  className={cn(
-                    "transition-colors hover:bg-surface-muted",
-                    isOutOfRange(m.status) && "font-medium",
-                  )}
-                >
-                  <th scope="row" className="px-4 py-3 text-left font-medium">
-                    <span className="block text-fg">{m.displayName}</span>
-                    <span className="block text-xs font-normal text-fg-subtle">
-                      {m.displayName !== m.name ? `${m.name} · ` : ""}
-                      {ORGAN_LABELS[m.organ]}
-                      {m.userEdited ? " · Edited by you" : ""}
-                    </span>
+                  <th scope="col" className="px-4 py-3 font-semibold">
+                    Result
                   </th>
-                  <td className="px-4 py-3 text-fg tabular-nums">{formatMarkerValue(m)}</td>
-                  <td className="px-4 py-3 text-fg-muted tabular-nums">
-                    {formatRange(m)}
-                    {m.unit ? ` ${m.unit}` : ""}
-                  </td>
-                  <td className="hidden px-4 py-3 md:table-cell">
-                    <RangeBar marker={m} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={m.status} severity={m.severity} />
-                  </td>
+                  <th scope="col" className="px-4 py-3 font-semibold">
+                    Reference
+                  </th>
+                  <th scope="col" className="hidden px-4 py-3 font-semibold md:table-cell">
+                    Position
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-semibold">
+                    Status
+                  </th>
                   {editable ? (
-                    <td className="px-2 py-3 text-right">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-8"
-                        aria-label={`Correct ${m.displayName}`}
-                        onClick={() => setEditingId(m.id)}
-                      >
-                        <Pencil aria-hidden className="size-4" />
-                      </Button>
-                    </td>
+                    <th scope="col" className="px-2 py-3">
+                      <span className="sr-only">Correct</span>
+                    </th>
                   ) : null}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-border bg-surface">
+                {rows.map((m) => (
+                  <tr
+                    key={m.id}
+                    className={cn(
+                      "transition-colors hover:bg-surface-muted",
+                      isOutOfRange(m.status) && "font-medium",
+                    )}
+                  >
+                    <th scope="row" className="px-4 py-3 text-left font-medium">
+                      <span className="block text-fg">{m.displayName}</span>
+                      <span className="block text-xs font-normal text-fg-subtle">
+                        {markerSubtitle(m)}
+                      </span>
+                    </th>
+                    <td className="px-4 py-3 text-fg tabular-nums">{formatMarkerValue(m)}</td>
+                    <td className="px-4 py-3 text-fg-muted tabular-nums">{referenceLabel(m)}</td>
+                    <td className="hidden px-4 py-3 md:table-cell">
+                      <RangeBar marker={m} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={m.status} severity={m.severity} />
+                    </td>
+                    {editable ? (
+                      <td className="px-2 py-3 text-right">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="size-8"
+                          aria-label={`Correct ${m.displayName}`}
+                          onClick={() => setEditingId(m.id)}
+                        >
+                          <Pencil aria-hidden className="size-4" />
+                        </Button>
+                      </td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       <EditMarkerDialog reportId={report.id} marker={editing} onClose={() => setEditingId(null)} />
     </div>

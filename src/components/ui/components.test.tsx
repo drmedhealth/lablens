@@ -82,3 +82,25 @@ describe("ResultsTable", () => {
     expect(useUiStore.getState().organFilter).toBeNull();
   });
 });
+
+describe("overflowSides", () => {
+  it("reports which sides of a scroller hide content", async () => {
+    const { overflowSides } = await import("./Tabs");
+    expect(overflowSides({ scrollLeft: 0, scrollWidth: 300, clientWidth: 300 })).toEqual({
+      left: false,
+      right: false,
+    });
+    expect(overflowSides({ scrollLeft: 0, scrollWidth: 600, clientWidth: 300 })).toEqual({
+      left: false,
+      right: true,
+    });
+    expect(overflowSides({ scrollLeft: 150, scrollWidth: 600, clientWidth: 300 })).toEqual({
+      left: true,
+      right: true,
+    });
+    expect(overflowSides({ scrollLeft: 300, scrollWidth: 600, clientWidth: 300 })).toEqual({
+      left: true,
+      right: false,
+    });
+  });
+});
