@@ -11,6 +11,8 @@ import type { LabReport } from "@/lib/domain/schemas";
 import { buildTrendSeries, trendsEmptyReason, type TrendSeries } from "@/lib/domain/trends";
 import { cn } from "@/lib/utils/cn";
 import { formatDate, formatNumber, formatPercent } from "@/lib/utils/format";
+import { UnitToggle } from "@/features/report/components/UnitToggle";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
 
 import { TrendChart } from "./TrendChart";
@@ -83,7 +85,8 @@ function DataTable({ series }: { series: TrendSeries }) {
 }
 
 export function TrendsPanel({ reports }: { reports: readonly LabReport[] }) {
-  const series = useMemo(() => buildTrendSeries(reports), [reports]);
+  const unitSystem = useSettingsStore((s) => s.unitSystem);
+  const series = useMemo(() => buildTrendSeries(reports, unitSystem), [reports, unitSystem]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showTable, setShowTable] = useState(false);
   const requestUpload = useUiStore((s) => s.requestUpload);
@@ -161,27 +164,30 @@ export function TrendsPanel({ reports }: { reports: readonly LabReport[] }) {
                 : null}
             </p>
           </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            aria-pressed={showTable}
-            leftIcon={
-              showTable ? (
-                <LineChart aria-hidden className="size-4" />
-              ) : (
-                <Table2 aria-hidden className="size-4" />
-              )
-            }
-            onClick={() => setShowTable((v) => !v)}
-          >
-            {showTable ? "Show chart" : "Show table"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <UnitToggle />
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-pressed={showTable}
+              leftIcon={
+                showTable ? (
+                  <LineChart aria-hidden className="size-4" />
+                ) : (
+                  <Table2 aria-hidden className="size-4" />
+                )
+              }
+              onClick={() => setShowTable((v) => !v)}
+            >
+              {showTable ? "Show chart" : "Show table"}
+            </Button>
+          </div>
         </header>
         {selected.hiddenPoints > 0 ? (
           <p role="note" className="rounded-xl bg-surface-muted px-3 py-2 text-xs text-fg-muted">
             {selected.hiddenPoints} {selected.hiddenPoints === 1 ? "point" : "points"} hidden:
-            different unit ({selected.hiddenUnits.join(", ")}), so they can&apos;t be drawn on the
-            same scale.
+            different unit ({selected.hiddenUnits.join(", ")}) that LabLens can&apos;t convert, so
+            they can&apos;t be drawn on the same scale.
           </p>
         ) : null}
         {showTable ? <DataTable series={selected} /> : <TrendChart series={selected} />}

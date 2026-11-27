@@ -18,9 +18,12 @@ import {
 } from "@/lib/domain/status";
 import { formatMarkerValue } from "@/lib/domain/summary";
 import { cn } from "@/lib/utils/cn";
+import { toDisplayMarker, type DisplayMarker } from "@/lib/domain/units";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
 
 import { EditMarkerDialog } from "./EditMarkerDialog";
+import { UnitToggle } from "./UnitToggle";
 
 type View = "all" | "flagged";
 
@@ -56,10 +59,13 @@ function referenceLabel(m: LabMarker): string {
   return `${formatRange(m)}${m.unit ? ` ${m.unit}` : ""}`;
 }
 
-function markerSubtitle(m: LabMarker): string {
+function markerSubtitle(m: DisplayMarker): string {
+  const converted = m.convertedFrom
+    ? ` · Converted from ${m.convertedFrom.valueText}${m.convertedFrom.unit ? ` ${m.convertedFrom.unit}` : ""}`
+    : "";
   return `${m.displayName !== m.name ? `${m.name} · ` : ""}${ORGAN_LABELS[m.organ]}${
     m.userEdited ? " · Edited by you" : ""
-  }`;
+  }${converted}`;
 }
 
 /** Stacked cards used below the `sm` breakpoint instead of the wide table. */
@@ -68,7 +74,7 @@ function MarkerCards({
   caption,
   onEdit,
 }: {
-  rows: LabMarker[];
+  rows: DisplayMarker[];
   caption: string;
   onEdit: ((id: string) => void) | null;
 }) {
@@ -122,6 +128,7 @@ export function ResultsTable({ report }: { report: LabReport }) {
   const editable = report.source === "upload";
   const editing = report.markers.find((m) => m.id === editingId) ?? null;
   const organFilter = useUiStore((s) => s.organFilter);
+  const unitSystem = useSettingsStore((s) => s.unitSystem);
   const setOrganFilter = useUiStore((s) => s.setOrganFilter);
 
   const rows = useMemo(() => {
@@ -134,8 +141,9 @@ export function ResultsTable({ report }: { report: LabReport }) {
       )
       .sort((a, b) =>
         view === "flagged" ? SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] : 0,
-      );
-  }, [report, view, query, organFilter]);
+      )
+      .map((m) => toDisplayMarker(m, unitSystem));
+  }, [report, view, query, organFilter, unitSystem]);
 
   const flaggedCount = report.markers.filter((m) => isOutOfRange(m.status)).length;
 
@@ -165,6 +173,7 @@ export function ResultsTable({ report }: { report: LabReport }) {
             className="h-9 w-full rounded-xl border border-border bg-surface pr-3 pl-9 text-sm text-fg placeholder:text-fg-subtle"
           />
         </div>
+        <UnitToggle />
         {organFilter ? (
           <Button
             size="sm"

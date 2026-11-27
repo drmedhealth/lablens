@@ -520,6 +520,26 @@ export const MARKER_CATALOGUE: readonly MarkerReference[] = [
     lifestyle: ["Smoking", "Body weight", "Sleep", "Recent illness"],
   },
   {
+    key: "calcium",
+    label: "Calcium",
+    aliases: ["calcium", "total calcium", "serum calcium", "ca"],
+    organ: "metabolic",
+    panel: "Metabolic",
+    whatItMeasures:
+      "Calcium is a mineral needed for bones, muscles, nerves and the heartbeat. Its level is tightly controlled by hormones and the kidneys.",
+    causesHigh: [
+      "Overactive parathyroid glands",
+      "Too much calcium or vitamin D from supplements",
+      "Dehydration",
+    ],
+    causesLow: [
+      "Low vitamin D",
+      "Low albumin (a blood protein that carries calcium)",
+      "Low magnesium",
+    ],
+    lifestyle: ["Calcium and vitamin D intake", "Supplements", "Hydration"],
+  },
+  {
     key: "uric_acid",
     label: "Uric acid",
     aliases: ["uric acid", "urate", "serum urate"],

@@ -1,6 +1,8 @@
 import { normaliseName } from "./catalogue";
 import type { LabMarker, LabReport, MarkerStatus, OrganSystem } from "./schemas";
-import { rangeDeviation } from "./status";
+import type { UnitSystem } from "./settings";
+import { rangeDeviation, resolveRange } from "./status";
+import { UNIT_CONVERSIONS, convertToUnit, unitSide } from "./units";
 
 export interface TrendPoint {
   reportId: string;
@@ -59,34 +61,7 @@ export function markerIdentity(marker: Pick<LabMarker, "key" | "name" | "id">): 
   return name ? `name:${name}` : `id:${marker.id}`;
 }
 
-/** Different spellings of the same unit (numerically identical, no conversion needed). */
-const UNIT_SYNONYMS: Readonly<Record<string, string>> = {
-  "iu/l": "u/l",
-  "10^3/ul": "10^9/l",
-  "10*3/ul": "10^9/l",
-  "x10^3/ul": "10^9/l",
-  "x10^9/l": "10^9/l",
-  "10*9/l": "10^9/l",
-  "k/ul": "10^9/l",
-  "thou/ul": "10^9/l",
-  "10^6/ul": "10^12/l",
-  "x10^6/ul": "10^12/l",
-  "x10^12/l": "10^12/l",
-  "m/ul": "10^12/l",
-};
-
-/**
- * Canonical form of a unit for comparing reports: case, spacing, micro-sign
- * variants (U+00B5 / U+03BC) and common equivalent spellings are unified.
- */
-export function normaliseUnit(unit: string | null): string {
-  const compact = (unit ?? "")
-    .toLowerCase()
-    .replace(/\s+/g, "")
-    .replace(/[µμ]/g, "u")
-    .replace(/[×]/g, "x");
-  return UNIT_SYNONYMS[compact] ?? compact;
-}
+export { normaliseUnit } from "./units";
 
 export function computeDelta(
   previous: number,
@@ -113,7 +88,10 @@ export function computeDelta(
  * counted in `hiddenPoints`) so the chart never mixes units. Series are ordered
  * with out-of-range markers first.
  */
-export function buildTrendSeries(reports: readonly LabReport[]): TrendSeries[] {
+export function buildTrendSeries(
+  reports: readonly LabReport[],
+  unitSystem: UnitSystem = "reported",
+): TrendSeries[] {
   const sorted = [...reports].sort((a, b) => a.date.localeCompare(b.date));
   const groups = new Map<string, { marker: LabMarker; report: LabReport }[]>();
 
@@ -131,25 +109,36 @@ export function buildTrendSeries(reports: readonly LabReport[]): TrendSeries[] {
   for (const [id, entries] of groups) {
     const latest = entries.at(-1);
     if (!latest) continue;
-    const unit = normaliseUnit(latest.marker.unit);
-    const hidden = entries.filter((e) => normaliseUnit(e.marker.unit) !== unit);
-    const points: TrendPoint[] = entries
-      .filter((e) => normaliseUnit(e.marker.unit) === unit && e.marker.value != null)
-      .map((e) => ({
-        reportId: e.report.id,
-        date: e.report.date,
-        value: e.marker.value as number,
-        status: e.marker.status,
-      }));
+    // Chart in the chosen system's unit when the marker converts, else the latest unit.
+    // Points in other units are converted when possible and hidden otherwise.
+    const conversion = latest.marker.key ? UNIT_CONVERSIONS[latest.marker.key] : undefined;
+    const targetUnit =
+      unitSystem !== "reported" && conversion && unitSide(latest.marker.key, latest.marker.unit)
+        ? conversion[unitSystem]
+        : latest.marker.unit;
+    const points: TrendPoint[] = [];
+    const hidden: { marker: LabMarker }[] = [];
+    for (const e of entries) {
+      const value =
+        e.marker.value == null ? null : convertToUnit(e.marker, e.marker.value, targetUnit);
+      if (value == null) {
+        hidden.push(e);
+        continue;
+      }
+      points.push({ reportId: e.report.id, date: e.report.date, value, status: e.marker.status });
+    }
     if (points.length < 2) continue;
 
     const last = points.at(-1) as TrendPoint;
     const prev = points.at(-2) as TrendPoint;
-    const range = { low: latest.marker.referenceLow, high: latest.marker.referenceHigh };
+    const printed = resolveRange(latest.marker);
+    const toTarget = (bound: number | null) =>
+      bound == null ? null : convertToUnit(latest.marker, bound, targetUnit);
+    const range = { low: toTarget(printed.low), high: toTarget(printed.high) };
     series.push({
       id,
       label: latest.marker.displayName,
-      unit: latest.marker.unit,
+      unit: targetUnit,
       organ: latest.marker.organ,
       referenceLow: range.low,
       referenceHigh: range.high,
