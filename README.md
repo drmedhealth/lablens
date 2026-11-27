@@ -52,13 +52,13 @@ for your doctor. It runs entirely in your browser with **your own AI key**.
 LabLens has **no backend**. You paste your own key in **Settings**, and the browser calls the
 provider directly.
 
-| Provider                | Default model             | PDF input         | Notes                                                                     |
-| ----------------------- | ------------------------- | ----------------- | ------------------------------------------------------------------------- |
-| **Anthropic** (default) | `claude-opus-5-5`         | Native            | Official SDK; structured outputs, streaming, server-side refusal fallback |
-| OpenAI                  | `gpt-5`                   | Native            | Chat Completions with strict `json_schema`                                |
-| Google Gemini           | `gemini-2.5-flash`        | Native            | `generateContent` with a JSON response schema                             |
-| OpenRouter              | `google/gemini-2.5-flash` | Native            | One key, many models; pick a vision-capable one                           |
-| Ollama (local)          | `llama3.2-vision`         | Converted locally | Fully offline; configurable base URL                                      |
+| Provider                | Default model               | PDF input         | Notes                                                                     |
+| ----------------------- | --------------------------- | ----------------- | ------------------------------------------------------------------------- |
+| **Anthropic** (default) | `claude-opus-5-5`           | Native            | Official SDK; structured outputs, streaming, server-side refusal fallback |
+| OpenAI                  | `gpt-5.5`                   | Native            | Chat Completions with strict `json_schema`                                |
+| Google Gemini           | `gemini-3.8-flash`          | Native            | `generateContent` with a JSON response schema                             |
+| OpenRouter              | `anthropic/claude-opus-5.5` | Native            | One key, many models; pick a vision-capable one                           |
+| Ollama (local)          | `llama3.2-vision`           | Converted locally | Fully offline; configurable base URL                                      |
 
 Model names are editable, and the defaults are only suggestions. Use **Test connection** to
 verify a key and model, **Remove saved key** for one provider, or **Clear all keys** to wipe

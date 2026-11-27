@@ -30,8 +30,8 @@ export const PROVIDER_META: Readonly<Record<ProviderId, ProviderMeta>> = {
   openai: {
     id: "openai",
     label: "OpenAI",
-    defaultModel: "gpt-5",
-    modelHints: ["gpt-5", "gpt-5-mini", "gpt-4.1"],
+    defaultModel: "gpt-5.5",
+    modelHints: ["gpt-5.5", "gpt-5.4-mini"],
     requiresKey: true,
     defaultBaseUrl: null,
     keyUrl: "https://platform.openai.com/api-keys",
@@ -42,8 +42,8 @@ export const PROVIDER_META: Readonly<Record<ProviderId, ProviderMeta>> = {
   gemini: {
     id: "gemini",
     label: "Google Gemini",
-    defaultModel: "gemini-2.5-flash",
-    modelHints: ["gemini-2.5-flash", "gemini-2.5-pro"],
+    defaultModel: "gemini-3.8-flash",
+    modelHints: ["gemini-3.8-flash", "gemini-3.6-flash"],
     requiresKey: true,
     defaultBaseUrl: null,
     keyUrl: "https://aistudio.google.com/apikey",
@@ -54,8 +54,8 @@ export const PROVIDER_META: Readonly<Record<ProviderId, ProviderMeta>> = {
   openrouter: {
     id: "openrouter",
     label: "OpenRouter",
-    defaultModel: "google/gemini-2.5-flash",
-    modelHints: ["google/gemini-2.5-flash", "openai/gpt-5-mini", "anthropic/claude-sonnet-5.5"],
+    defaultModel: "anthropic/claude-opus-5.5",
+    modelHints: ["anthropic/claude-opus-5.5", "openai/gpt-5.5", "google/gemini-3.8-flash"],
     requiresKey: true,
     defaultBaseUrl: null,
     keyUrl: "https://openrouter.ai/settings/keys",
