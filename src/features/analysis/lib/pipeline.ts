@@ -54,10 +54,17 @@ export function mergeMarkerInsights(
   abnormal: readonly LabMarker[],
   aiInsights: readonly MarkerInsight[],
 ): MarkerInsight[] {
-  const byName = new Map(aiInsights.map((i) => [normaliseName(i.name), i]));
+  const byName = new Map<string, MarkerInsight>();
+  for (const insight of aiInsights) {
+    const key = normaliseName(insight.name);
+    if (key && !byName.has(key)) byName.set(key, insight);
+  }
+  const lookup = (name: string) => {
+    const key = normaliseName(name);
+    return key ? byName.get(key) : undefined;
+  };
   return abnormal.map((marker) => {
-    const match =
-      byName.get(normaliseName(marker.displayName)) ?? byName.get(normaliseName(marker.name));
+    const match = lookup(marker.displayName) ?? lookup(marker.name);
     return match ? { ...match, name: marker.displayName } : referenceInsight(marker);
   });
 }

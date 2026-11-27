@@ -537,9 +537,17 @@ export const MARKER_CATALOGUE: readonly MarkerReference[] = [
   },
 ];
 
-/** Normalises a marker name for matching: lowercase, alphanumerics only. */
+/**
+ * Normalises a marker name for matching: lowercase, letters, digits and combining
+ * marks only. Unicode-aware, so Cyrillic, CJK, Arabic or Devanagari names keep
+ * their identity instead of collapsing to "". A name with no letters or digits at
+ * all (e.g. "—") falls back to its trimmed, lowercased raw form, so the key is
+ * never empty for a non-empty name.
+ */
 export function normaliseName(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const lowered = name.normalize("NFKC").toLowerCase();
+  const key = lowered.replace(/[^\p{L}\p{N}\p{M}]/gu, "");
+  return key || lowered.trim();
 }
 
 const ALIAS_INDEX: ReadonlyMap<string, MarkerReference> = new Map(

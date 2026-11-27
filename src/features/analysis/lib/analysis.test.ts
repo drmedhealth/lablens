@@ -150,6 +150,19 @@ describe("pipeline", () => {
     expect(merged.find((m) => m.name === "LDL cholesterol")?.whatItMeasures).toMatch(/LDL carries/);
   });
 
+  it("gives each non-Latin marker its own explanation", () => {
+    const base = abnormalMarkers(markers)[0]!;
+    const ru = [
+      { ...base, id: "r1", key: null, name: "Гемоглобин", displayName: "Гемоглобин" },
+      { ...base, id: "r2", key: null, name: "Глюкоза", displayName: "Глюкоза" },
+    ];
+    const merged = mergeMarkerInsights(ru, [
+      { name: "Гемоглобин", whatItMeasures: "Hb", commonCauses: [], lifestyleFactors: [] },
+      { name: "Глюкоза", whatItMeasures: "Glu", commonCauses: [], lifestyleFactors: [] },
+    ]);
+    expect(merged.map((m) => m.whatItMeasures)).toEqual(["Hb", "Glu"]);
+  });
+
   it("streams the overview and records provider metadata", async () => {
     const drafts: string[] = [];
     const provider = fakeProvider({ markers: [], doctorQuestions: ["Q1?"] }, ["Your ", "results"]);

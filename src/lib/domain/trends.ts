@@ -33,8 +33,15 @@ export interface TrendSeries {
 
 const FLAT_THRESHOLD_PERCENT = 2;
 
-export function markerIdentity(marker: Pick<LabMarker, "key" | "name">): string {
-  return marker.key ?? `name:${normaliseName(marker.name)}`;
+/**
+ * Identity used to group a marker across reports: the catalogue key when known,
+ * otherwise the normalised printed name (never empty, so unrelated unknown
+ * markers can't merge into one series).
+ */
+export function markerIdentity(marker: Pick<LabMarker, "key" | "name" | "id">): string {
+  if (marker.key) return marker.key;
+  const name = normaliseName(marker.name);
+  return name ? `name:${name}` : `id:${marker.id}`;
 }
 
 /** Different spellings of the same unit (numerically identical, no conversion needed). */

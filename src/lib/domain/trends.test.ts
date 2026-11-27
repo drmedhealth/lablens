@@ -89,3 +89,19 @@ describe("buildTrendSeries across differently printed reports", () => {
     expect(series.find((s) => s.id === "wbc")?.points).toHaveLength(2);
   });
 });
+
+describe("markerIdentity", () => {
+  it("keeps non-Latin unknown markers in separate series", async () => {
+    const { markerIdentity } = await import("./trends");
+    const a = markerIdentity({ key: null, name: "Гемоглобин", id: "1" });
+    const b = markerIdentity({ key: null, name: "Глюкоза", id: "2" });
+    const c = markerIdentity({ key: null, name: "血红蛋白", id: "3" });
+    expect(new Set([a, b, c]).size).toBe(3);
+    expect(a).toBe("name:гемоглобин");
+  });
+
+  it("prefers the catalogue key", async () => {
+    const { markerIdentity } = await import("./trends");
+    expect(markerIdentity({ key: "alt", name: "АЛТ", id: "1" })).toBe("alt");
+  });
+});
