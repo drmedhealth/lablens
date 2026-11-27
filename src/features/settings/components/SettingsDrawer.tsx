@@ -163,7 +163,7 @@ export function SettingsDrawer() {
     setTest({ status: "testing" });
     try {
       const apiKey = keyDraft.trim() || (await loadApiKey(activeProvider));
-      const provider = createProvider({
+      const provider = await createProvider({
         id: activeProvider,
         apiKey,
         model: config.model,
