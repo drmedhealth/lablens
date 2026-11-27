@@ -61,3 +61,75 @@ test.describe("LabLens smoke", () => {
     await expect(page.getByPlaceholder("Type a command or search…")).toBeVisible();
   });
 });
+
+test.describe("content pages", () => {
+  test("privacy page describes the data flow", async ({ page }) => {
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy" })).toBeVisible();
+    await expect(page.getByText(/no analytics, trackers or cookies/i)).toBeVisible();
+    await expect(page.getByRole("contentinfo").getByText("Dr. Nilesh Panchal")).toBeVisible();
+  });
+
+  test("terms page includes the accessibility statement", async ({ page }) => {
+    await page.goto("/terms");
+    await expect(page.getByRole("heading", { level: 1, name: "Terms of use" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Accessibility statement" })).toBeVisible();
+  });
+
+  test("support page shows donation options and exact addresses", async ({ page }) => {
+    await page.goto("/support");
+    await expect(page.getByRole("heading", { level: 1, name: "Support LabLens" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /GitHub Sponsors/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Ko-fi/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Buy Me a Coffee/ })).toBeVisible();
+    await expect(page.getByText("bc1q9zzd3725w54uxh6wuty4cw2ua0myk8m42hr86t")).toBeVisible();
+    await expect(page.getByText("0xDaE66ac4dB7FF14EE7ceEEBaAa6d5a916fB30E0d")).toBeVisible();
+    await expect(page.getByRole("img", { name: /QR code for the Bitcoin/ })).toBeVisible();
+    await expect(page.getByText(/Forks may change them/)).toBeVisible();
+  });
+
+  test("unknown routes show the branded 404 with noindex", async ({ page }) => {
+    const response = await page.goto("/does-not-exist");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+    const robots = await page
+      .locator('meta[name="robots"]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute("content") ?? ""));
+    expect(robots.length).toBeGreaterThan(0);
+    expect(robots.every((content) => content.includes("noindex"))).toBe(true);
+  });
+
+  test("metadata never points at localhost", async ({ page }) => {
+    await page.goto("/");
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+    expect(canonical).toBe("https://lablens.org");
+    const og = await page.locator('meta[property="og:url"]').getAttribute("content");
+    expect(og).toMatch(/^https:\/\/lablens\.org/);
+  });
+});
+
+test.describe("mobile (390px)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("menu, results-first demo and stacked result cards", async ({ page }) => {
+    await page.goto("/");
+    const menu = page.getByRole("button", { name: "Menu" });
+    await expect(menu).toBeVisible();
+    await menu.click();
+    await expect(
+      page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Support" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Explore the demo" }).click();
+    const cards = page.getByRole("list", { name: /Lab results for 2026-10-14/ });
+    await expect(cards).toBeVisible();
+    await expect(page.getByRole("table", { name: /Lab results/ })).toBeHidden();
+
+    // No horizontal page scroll at phone width.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+});
