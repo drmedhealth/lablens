@@ -19,6 +19,9 @@ export function Footer() {
             MIT licensed · Built with Next.js, Three.js and your own AI key.
           </p>
         </div>
+        <p className="border-t border-border pt-6 text-center text-sm text-fg-muted">
+          Developed by <span className="font-semibold text-fg">Dr. Nilesh Panchal</span>
+        </p>
       </div>
     </footer>
   );
