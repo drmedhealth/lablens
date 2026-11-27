@@ -18,6 +18,7 @@ import {
 } from "@/lib/domain/status";
 import { formatMarkerValue } from "@/lib/domain/summary";
 import { cn } from "@/lib/utils/cn";
+import { withTypicalRange, type TypicalRangeMarker } from "@/lib/domain/typicalRanges";
 import { toDisplayMarker, type DisplayMarker } from "@/lib/domain/units";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
@@ -55,11 +56,22 @@ function RangeBar({ marker }: { marker: LabMarker }) {
   );
 }
 
+type RowMarker = DisplayMarker<TypicalRangeMarker>;
+
 function referenceLabel(m: LabMarker): string {
   return `${formatRange(m)}${m.unit ? ` ${m.unit}` : ""}`;
 }
 
-function markerSubtitle(m: DisplayMarker): string {
+function TypicalNote({ marker }: { marker: RowMarker }) {
+  if (!marker.typicalRange) return null;
+  return (
+    <span className="mt-0.5 block text-xs font-normal text-high">
+      Typical range, not from your lab
+    </span>
+  );
+}
+
+function markerSubtitle(m: RowMarker): string {
   const converted = m.convertedFrom
     ? ` · Converted from ${m.convertedFrom.valueText}${m.convertedFrom.unit ? ` ${m.convertedFrom.unit}` : ""}`
     : "";
@@ -74,7 +86,7 @@ function MarkerCards({
   caption,
   onEdit,
 }: {
-  rows: DisplayMarker[];
+  rows: RowMarker[];
   caption: string;
   onEdit: ((id: string) => void) | null;
 }) {
@@ -100,7 +112,10 @@ function MarkerCards({
             </div>
             <div>
               <dt className="text-xs text-fg-muted">Reference range</dt>
-              <dd className="text-fg tabular-nums">{referenceLabel(m)}</dd>
+              <dd className="text-fg tabular-nums">
+                {referenceLabel(m)}
+                <TypicalNote marker={m} />
+              </dd>
             </div>
           </dl>
           {onEdit ? (
@@ -129,6 +144,7 @@ export function ResultsTable({ report }: { report: LabReport }) {
   const editing = report.markers.find((m) => m.id === editingId) ?? null;
   const organFilter = useUiStore((s) => s.organFilter);
   const unitSystem = useSettingsStore((s) => s.unitSystem);
+  const profile = useSettingsStore((s) => s.profile);
   const setOrganFilter = useUiStore((s) => s.setOrganFilter);
 
   const rows = useMemo(() => {
@@ -142,8 +158,8 @@ export function ResultsTable({ report }: { report: LabReport }) {
       .sort((a, b) =>
         view === "flagged" ? SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] : 0,
       )
-      .map((m) => toDisplayMarker(m, unitSystem));
-  }, [report, view, query, organFilter, unitSystem]);
+      .map((m) => toDisplayMarker(withTypicalRange(m, profile), unitSystem));
+  }, [report, view, query, organFilter, unitSystem, profile]);
 
   const flaggedCount = report.markers.filter((m) => isOutOfRange(m.status)).length;
 
@@ -245,7 +261,10 @@ export function ResultsTable({ report }: { report: LabReport }) {
                       </span>
                     </th>
                     <td className="px-4 py-3 text-fg tabular-nums">{formatMarkerValue(m)}</td>
-                    <td className="px-4 py-3 text-fg-muted tabular-nums">{referenceLabel(m)}</td>
+                    <td className="px-4 py-3 text-fg-muted tabular-nums">
+                      {referenceLabel(m)}
+                      <TypicalNote marker={m} />
+                    </td>
                     <td className="hidden px-4 py-3 md:table-cell">
                       <RangeBar marker={m} />
                     </td>

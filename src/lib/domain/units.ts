@@ -204,15 +204,18 @@ export function convertToUnit(
 }
 
 /** A marker as displayed in the chosen unit system, plus what it was converted from. */
-export interface DisplayMarker extends LabMarker {
+export type DisplayMarker<T extends LabMarker = LabMarker> = T & {
   convertedFrom: { valueText: string; unit: string | null } | null;
-}
+};
 
 /**
  * Returns the marker converted for display. Status and severity are kept from
  * the original values (conversion doesn't change whether a value is in range).
  */
-export function toDisplayMarker(marker: LabMarker, system: UnitSystem): DisplayMarker {
+export function toDisplayMarker<T extends LabMarker>(
+  marker: T,
+  system: UnitSystem,
+): DisplayMarker<T> {
   if (system === "reported" || marker.value == null) return { ...marker, convertedFrom: null };
   const side = unitSide(marker.key, marker.unit);
   if (!side || side === system) return { ...marker, convertedFrom: null };

@@ -37,6 +37,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
 
 import { DataSection } from "./DataSection";
+import { ProfileSection } from "./ProfileSection";
 
 const TEST_TIMEOUT_MS = 20_000;
 
@@ -399,6 +400,8 @@ export function SettingsDrawer() {
             </p>
           </div>
         </section>
+
+        <ProfileSection />
 
         <section aria-labelledby="display-settings" className="space-y-3">
           <h3 id="display-settings" className="text-sm font-semibold text-fg">
