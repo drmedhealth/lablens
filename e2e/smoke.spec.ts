@@ -156,3 +156,17 @@ test("registers the offline service worker with a per-build version", async ({ p
   expect(sw).toMatch(/const VERSION = "\d{4}-\d{2}-\d{2}-[0-9a-f]{12}"/);
   expect(sw).not.toContain("api.anthropic.com");
 });
+
+test.describe("narrow phone (320px)", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test("the app header fits without horizontal scroll", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "LabLens home" })).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+});

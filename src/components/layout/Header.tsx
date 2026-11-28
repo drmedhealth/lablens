@@ -72,7 +72,7 @@ export function Header({ variant = "app" }: { variant?: "app" | "page" }) {
       </a>
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
         <Link href="/" aria-label="LabLens home" className="shrink-0 rounded-lg">
-          <Logo />
+          <Logo compact />
         </Link>
         <nav aria-label="Primary" className="ml-6 hidden items-center gap-1 lg:flex">
           {NAV.map((item) => (

@@ -1,3 +1,5 @@
+import { cn } from "@/lib/utils/cn";
+
 /** LabLens mark: a lens with a pulse line. Solid colours from theme tokens. */
 export function LogoMark({ className = "size-8" }: { className?: string }) {
   return (
@@ -22,11 +24,17 @@ export function LogoMark({ className = "size-8" }: { className?: string }) {
   );
 }
 
-export function Logo() {
+/** `compact` hides the wordmark below 360px wide (the caller must label the link). */
+export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
       <LogoMark />
-      <span className="text-lg font-semibold tracking-tight text-fg">
+      <span
+        className={cn(
+          "text-lg font-semibold tracking-tight text-fg",
+          compact && "max-[359px]:hidden",
+        )}
+      >
         Lab<span className="text-accent">Lens</span>
       </span>
     </span>
