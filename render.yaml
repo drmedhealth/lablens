@@ -88,3 +88,7 @@ services:
       - path: /apple-icon
         name: Content-Type
         value: image/png
+      # Render serves .webmanifest as binary/octet-stream without this.
+      - path: /manifest.webmanifest
+        name: Content-Type
+        value: application/manifest+json
