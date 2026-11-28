@@ -64,7 +64,7 @@ export function StatusBadge({
     >
       <StatusIcon status={status} />
       {STATUS_LABEL[status]}
-      {severityText ? <span className="font-medium opacity-90">{severityText}</span> : null}
+      {severityText ? <span className="font-medium">{severityText}</span> : null}
     </span>
   );
 }

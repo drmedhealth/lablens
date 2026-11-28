@@ -93,7 +93,7 @@ function ProviderPicker({
                 <span className="flex items-center gap-2 text-sm font-semibold text-fg">
                   {meta.label}
                   {id === "anthropic" ? (
-                    <span className="rounded-full bg-violet-soft px-1.5 py-0.5 text-[10px] font-semibold text-violet uppercase">
+                    <span className="rounded-full bg-violet-soft px-1.5 py-0.5 text-[10px] font-semibold text-fg uppercase">
                       Default
                     </span>
                   ) : null}
